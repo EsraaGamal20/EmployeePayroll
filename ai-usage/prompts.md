@@ -849,3 +849,42 @@ Do not make unrelated refactoring or design changes.
 
 Stop after reporting the results and wait for my approval.
 ````
+
+## 18. Stage 5 final verification
+
+````text
+Before I commit Stage 5, verify one thing. Do not start Stage 6.
+
+1. Show me how PayrollSettingsLoader converts MaxInsurableSalary, UpTo and
+   the rates to decimal. Confirm whether it is culture-invariant.
+2. Run the payroll configuration integration tests under de-DE, using a
+   temporary copy as before.
+3. Confirm that an explicit null UpTo on any bracket except the last is
+   rejected at startup, and that a test covers it.
+
+If all three hold, change nothing except adding this prompt and the outcome
+to ai-usage. If one fails, show me the failure and a proposed fix, and wait
+for my approval.
+````
+
+## 19. Stage 5 commit
+
+````text
+Stage 5 is approved. Please commit the completed Stage 5 work only.
+
+Before committing:
+1. Review `git status` and the complete diff.
+2. Confirm that only the intended Stage 5 files are included.
+3. Do not include temporary files, test databases, build outputs, or unrelated changes.
+4. Stage the intended files and create a commit with this message:
+
+`Add configurable payroll calculation and payslip API`
+
+After committing:
+1. Show the new commit hash.
+2. Show `git status --short --branch`.
+3. Show the latest five commits.
+4. Confirm that no unrelated files were committed.
+
+Do not start Stage 6. Do not modify any source files. Stop after reporting the commit results and wait for my approval.
+````

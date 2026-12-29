@@ -49,6 +49,10 @@ public class PayrollConfigurationTests
         "'Payroll:TaxBrackets:0:Rate' is missing")]
     [InlineData("""{ "TaxBrackets": [ { "UpTo": 5, "Rate": 0 }, { "UpTo": 5, "Rate": 0 }, { "Rate": 0.1 } ], "SocialInsurance": { "Rate": 0 } }""",
         "Tax bracket 2 ends at 5")]
+    [InlineData("""{ "TaxBrackets": [ { "UpTo": null, "Rate": 0 }, { "Rate": 0.1 } ], "SocialInsurance": { "Rate": 0 } }""",
+        "Tax bracket 1 needs an upper limit")]
+    [InlineData("""{ "TaxBrackets": [ { "UpTo": 5, "Rate": 0 }, { "UpTo": null, "Rate": 0 }, { "Rate": 0.1 } ], "SocialInsurance": { "Rate": 0 } }""",
+        "Tax bracket 2 needs an upper limit")]
     [InlineData("""{ "TaxBrackets": [ { "UpTo": "abc", "Rate": 0 } ], "SocialInsurance": { "Rate": 0 } }""",
         "Payroll:TaxBrackets:0:UpTo")]
     [InlineData($$"""{ "TaxBrackets": {{Brackets}}, "SocialInsurance": { "Rate": 0 }, "Allowances": [ { "Name": "Housing" } ] }""",
