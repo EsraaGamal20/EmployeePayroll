@@ -50,7 +50,7 @@ public class EmployeeServiceTests
         AddEmployee("mona@example.com");
         var request = EmployeeTestData.ValidCreateRequest() with { Email = email };
 
-        await Assert.ThrowsAsync<ConflictException>(() => _service.CreateAsync(request, CancellationToken.None));
+        await Assert.ThrowsAsync<DuplicateEmailException>(() => _service.CreateAsync(request, CancellationToken.None));
 
         AssertNothingSaved(expectedEmployees: 1);
     }
@@ -81,7 +81,7 @@ public class EmployeeServiceTests
         AddEmployee("omar@example.com");
         var request = EmployeeTestData.ValidUpdateRequest() with { Email = email };
 
-        await Assert.ThrowsAsync<ConflictException>(
+        await Assert.ThrowsAsync<DuplicateEmailException>(
             () => _service.UpdateAsync(employee.Id, request, CancellationToken.None));
 
         Assert.Equal("mona@example.com", employee.Email);

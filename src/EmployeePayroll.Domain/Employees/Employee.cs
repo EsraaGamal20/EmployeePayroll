@@ -9,6 +9,8 @@ public class Employee
     public const int EmailMaxLength = 254;
     public const int JobTitleMaxLength = 100;
     public const int DepartmentMaxLength = 100;
+    public const int SalaryPrecision = 18;
+    public const int SalaryDecimalPlaces = 2;
 
     public Employee(
         string fullName,
@@ -47,7 +49,7 @@ public class Employee
         var validEmail = NormalizeEmail(RequireText(email, EmailMaxLength));
         var validJobTitle = RequireText(jobTitle, JobTitleMaxLength);
         var validDepartment = RequireText(department, DepartmentMaxLength);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(baseMonthlySalary);
+        RequireValidSalary(baseMonthlySalary);
         RequireDefined(status);
 
         FullName = validFullName;
@@ -78,6 +80,18 @@ public class Employee
         }
 
         return trimmed;
+    }
+
+    private static void RequireValidSalary(decimal baseMonthlySalary)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(baseMonthlySalary);
+
+        // Compares by value, so trailing zeros such as 1000.500 are accepted.
+        if (decimal.Round(baseMonthlySalary, SalaryDecimalPlaces) != baseMonthlySalary)
+        {
+            throw new ArgumentException(
+                $"Must have at most {SalaryDecimalPlaces} decimal places.", nameof(baseMonthlySalary));
+        }
     }
 
     private static void RequireDefined(EmployeeStatus status)

@@ -28,7 +28,10 @@ public abstract partial class EmployeeDetailsValidator<T> : AbstractValidator<T>
             .Must(hireDate => hireDate <= Today(timeProvider))
             .WithMessage("'{PropertyName}' cannot be in the future.");
 
-        RuleFor(x => x.BaseMonthlySalary).NotNull().GreaterThan(0);
+        RuleFor(x => x.BaseMonthlySalary)
+            .NotNull()
+            .GreaterThan(0)
+            .PrecisionScale(Employee.SalaryPrecision, Employee.SalaryDecimalPlaces, ignoreTrailingZeros: true);
 
         RuleFor(x => x.Status).NotNull().IsInEnum();
     }

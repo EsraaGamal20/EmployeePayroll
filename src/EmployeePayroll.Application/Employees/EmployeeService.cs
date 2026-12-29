@@ -98,7 +98,7 @@ public class EmployeeService(
 
         if (await repository.EmailExistsAsync(normalizedEmail, excludedEmployeeId, cancellationToken))
         {
-            throw new ConflictException($"An employee with email '{normalizedEmail}' already exists.");
+            throw new DuplicateEmailException();
         }
     }
 }

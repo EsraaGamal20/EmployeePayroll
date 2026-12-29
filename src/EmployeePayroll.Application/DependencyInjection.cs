@@ -15,6 +15,8 @@ public static class DependencyInjection
         services.AddSingleton<IValidator<UpdateEmployeeRequest>, UpdateEmployeeRequestValidator>();
         services.AddSingleton<IValidator<EmployeeListQuery>, EmployeeListQueryValidator>();
 
+        services.AddScoped<IEmployeeService, EmployeeService>();
+
         return services;
     }
 }

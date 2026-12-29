@@ -17,5 +17,6 @@ public interface IEmployeeRepository
 
     void Remove(Employee employee);
 
+    /// <exception cref="DuplicateEmailException">Another employee already has the same email.</exception>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

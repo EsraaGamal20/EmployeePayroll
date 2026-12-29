@@ -87,4 +87,34 @@ public class EmployeeTests
         Assert.Equal(20000m, employee.BaseMonthlySalary);
         Assert.Equal(EmployeeStatus.Inactive, employee.Status);
     }
+
+    [Theory]
+    [InlineData("1000.55")]
+    [InlineData("1000.500")]
+    public void Salary_WithUpToTwoDecimalPlaces_IsAccepted(string salary)
+    {
+        var value = decimal.Parse(salary, System.Globalization.CultureInfo.InvariantCulture);
+        var employee = EmployeeTestData.CreateEmployee();
+
+        employee.Update("Mona", "a@example.com", "Engineer", "IT", HireDate, value, EmployeeStatus.Active);
+        var created = new Employee("Mona", "a@example.com", "Engineer", "IT", HireDate, value, EmployeeStatus.Active);
+
+        Assert.Equal(value, employee.BaseMonthlySalary);
+        Assert.Equal(value, created.BaseMonthlySalary);
+    }
+
+    [Theory]
+    [InlineData("1000.555")]
+    [InlineData("0.001")]
+    public void Salary_WithMoreThanTwoDecimalPlaces_IsRejected(string salary)
+    {
+        var value = decimal.Parse(salary, System.Globalization.CultureInfo.InvariantCulture);
+        var employee = EmployeeTestData.CreateEmployee();
+
+        Assert.Throws<ArgumentException>("baseMonthlySalary", () => employee.Update(
+            "Mona", "a@example.com", "Engineer", "IT", HireDate, value, EmployeeStatus.Active));
+        Assert.Throws<ArgumentException>("baseMonthlySalary", () => new Employee(
+            "Mona", "a@example.com", "Engineer", "IT", HireDate, value, EmployeeStatus.Active));
+        Assert.Equal(15000.50m, employee.BaseMonthlySalary);
+    }
 }

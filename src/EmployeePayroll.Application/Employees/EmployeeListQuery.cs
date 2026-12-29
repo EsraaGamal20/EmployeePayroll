@@ -7,6 +7,9 @@ public record EmployeeListQuery
     public const int DefaultPageSize = 10;
     public const int MaxPageSize = 100;
 
+    // Keeps the number of skipped rows within the range of an int.
+    public const int MaxPage = int.MaxValue / MaxPageSize;
+
     /// <summary>Matches any part of the employee's full name.</summary>
     public string? Search { get; init; }
 

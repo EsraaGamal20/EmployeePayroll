@@ -151,6 +151,28 @@ public class EmployeeRequestValidatorTests
     }
 
     [Theory]
+    [InlineData("1000", true)]
+    [InlineData("1000.5", true)]
+    [InlineData("1000.55", true)]
+    [InlineData("1000.500", true)]
+    [InlineData("1000.555", false)]
+    [InlineData("0.001", false)]
+    [InlineData("9999999999999999.99", true)]
+    [InlineData("10000000000000000", false)]
+    public void Salary_AllowsTwoDecimalPlacesAndEighteenDigits(string salary, bool expected)
+    {
+        var value = decimal.Parse(salary, System.Globalization.CultureInfo.InvariantCulture);
+
+        var createResult = _createValidator.Validate(
+            EmployeeTestData.ValidCreateRequest() with { BaseMonthlySalary = value });
+        var updateResult = _updateValidator.Validate(
+            EmployeeTestData.ValidUpdateRequest() with { BaseMonthlySalary = value });
+
+        Assert.Equal(expected, createResult.IsValid);
+        Assert.Equal(expected, updateResult.IsValid);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(99)]
     public void UndefinedStatus_IsInvalid(int status)

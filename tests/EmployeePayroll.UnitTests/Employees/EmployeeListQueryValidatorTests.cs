@@ -16,6 +16,8 @@ public class EmployeeListQueryValidatorTests
     [Theory]
     [InlineData(1, 1, true)]
     [InlineData(1, 100, true)]
+    [InlineData(EmployeeListQuery.MaxPage, 100, true)]
+    [InlineData(EmployeeListQuery.MaxPage + 1, 100, false)]
     [InlineData(0, 10, false)]
     [InlineData(1, 0, false)]
     [InlineData(1, 101, false)]

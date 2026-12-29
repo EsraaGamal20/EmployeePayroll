@@ -390,3 +390,96 @@ Important:
 
 Run the backend build and all unit tests, fix any failures, and provide a detailed implementation report including the changed files and test results.
 ````
+
+## 9. Stage 3 request
+
+````text
+Stage 2 has been successfully committed.
+
+We are now approved to implement **Stage 3: Infrastructure and SQL Server persistence**.
+
+Environment:
+- Windows
+- SQL Server Express is installed.
+- Two running instances are available: `.\SQLEXPRESS` and `.\SQLEXPRESS01`.
+- Use `.\SQLEXPRESS` as the initial instance.
+- Database name: `EmployeePayrollDb`.
+- Use Windows Authentication.
+
+Connection string:
+`Server=.\SQLEXPRESS;Database=EmployeePayrollDb;Trusted_Connection=True;TrustServerCertificate=True;`
+
+Implementation requirements:
+
+1. Review the existing Domain and Application code before making changes. Do not redesign or duplicate existing abstractions.
+2. Implement the Infrastructure layer using Entity Framework Core and SQL Server.
+3. Create the DbContext and entity configurations.
+4. Implement `IEmployeeRepository` using EF Core.
+5. Register Infrastructure services through dependency injection.
+6. Configure database connection settings properly using appsettings and configuration.
+7. Add an initial EF Core Code First migration.
+8. Add a development-only seed data mechanism if appropriate, with safe duplicate handling.
+9. Preserve all existing business rules, email normalization, and case-insensitive email uniqueness.
+10. Enforce email uniqueness with a database unique index. Handle duplicate-key errors consistently with the existing application conflict handling.
+11. Use asynchronous database operations and CancellationToken.
+12. Do not put business rules in Infrastructure.
+13. Do not add API controllers or frontend functionality yet.
+14. Do not introduce unnecessary abstractions or packages.
+
+Salary precision decision:
+- Keep salary as `decimal`.
+- Enforce a maximum of two decimal places consistently during employee creation and updates.
+- Add validation and tests for this rule.
+- Document this as an assessment design assumption.
+
+Verification:
+- Build the solution.
+- Run all unit tests.
+- Verify the SQL Server connection.
+- Apply the migration and confirm the database schema.
+- Do not claim success unless each operation actually succeeds.
+
+Git:
+- Do not commit automatically.
+- Keep changes limited to Stage 3.
+- Do not start Stage 4 without my explicit approval.
+
+Before implementation, present a concise plan and identify any issues in the existing code that could affect Stage 3. Wait for my approval before modifying files.
+````
+
+## 10. Stage 3 approval
+
+````text
+I approve the Stage 3 plan, subject to these additional safeguards:
+
+1. **Salary precision**
+   - Reject values with more than two meaningful decimal places.
+   - Allow trailing zeros, e.g. 1000.500 is valid.
+   - Apply the same rule in Domain invariants and FluentValidation.
+   - Add tests for valid and invalid precision cases.
+
+2. **Temporary database safety**
+   - Before creating `EmployeePayrollDb_Verify`, check whether it already exists.
+   - If it already exists, do not modify or drop it. Stop and report the situation.
+   - Only drop the temporary database if this execution created it successfully.
+   - Never drop or modify any other database.
+
+3. **EF Core version consistency**
+   - Align EF Core packages and the `dotnet-ef` tool to version 10.0.16 where possible.
+   - Verify the installed .NET SDK and package compatibility before changing versions.
+
+4. **Connection string**
+   - I approve committing the password-free development connection string in `appsettings.Development.json`.
+   - Ensure no credentials or secrets are committed.
+
+5. **Architecture**
+   - Preserve the existing Clean Architecture boundaries.
+   - Keep database-specific exception handling inside Infrastructure and translate duplicate-email violations into the Application exception.
+   - Do not introduce unnecessary abstractions.
+
+With these conditions, you are approved to implement Stage 3 only.
+
+Present the final implementation report with build results, unit test results, migration details, database verification, and changed files.
+
+Do not commit automatically and do not start Stage 4 without my explicit approval.
+````
