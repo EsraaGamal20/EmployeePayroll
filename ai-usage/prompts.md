@@ -575,3 +575,277 @@ Implement Stage 4 only after these conditions are incorporated. Do not commit au
 
 Run the full build, all unit tests, and integration tests. Report actual results and any remaining limitations.
 ````
+
+## 13. Stage 5 request (stopped because Stage 4 was not committed)
+
+````text
+We are starting Stage 5: Payroll Engine.
+
+Before doing anything, perform a READ-ONLY inspection. Do not create, edit, or delete any files.
+
+First:
+1. Check the current Git status and recent commits.
+2. Confirm whether Stage 4 has been committed.
+3. Inspect the existing Domain, Application, Infrastructure, and API architecture.
+4. Review the existing employee service, repository, validation, exception handling, and integration/unit test patterns.
+
+If Stage 4 has uncommitted changes, STOP and report them. Do not start Stage 5 until I confirm how to proceed.
+
+If the working tree is clean and Stage 4 is committed, prepare a detailed Stage 5 implementation plan covering:
+
+**Payroll requirements**
+- Gross Salary = Base Monthly Salary + Allowances.
+- Calculate progressive income tax using configurable tax brackets.
+- Calculate social insurance as a configurable percentage of base salary, with an optional configurable cap.
+- Support other deductions.
+- Net Salary = Gross Salary - Income Tax - Social Insurance - Other Deductions.
+
+**Design requirements**
+- Keep payroll business logic independent of ASP.NET Core and EF Core.
+- Follow the existing Clean Architecture boundaries.
+- Use decimal for all monetary calculations.
+- Keep tax brackets, tax rates, social insurance rate, and cap configurable; do not hardcode business rates in the calculation logic.
+- Explain where payroll configuration should live and how it will be loaded.
+- Define how allowances and other deductions will be supplied and validated.
+- Define how inactive employees should be handled.
+- Define the rounding strategy and bracket-boundary behavior.
+- Add a payslip endpoint:
+  GET /api/employees/{id}/payslip?month=2026-03
+
+**Testing requirements**
+Include unit tests for:
+- Progressive tax calculations.
+- Exact tax bracket boundaries.
+- Zero allowances.
+- Social insurance with and without a cap.
+- Other deductions.
+- Rounding.
+- Inactive employees.
+- Invalid payroll inputs.
+- Net salary calculation.
+
+Also plan integration tests for the payslip endpoint and its error responses.
+
+Do not invent official tax or insurance rates. If sample values are needed, propose clearly labeled illustrative values in configuration and document that they are assumptions, not official rates.
+
+**Important constraints**
+- Do not introduce unnecessary packages, MediatR, CQRS, microservices, or overengineering.
+- Do not change existing employee CRUD behavior.
+- Run the relevant tests and build after implementation.
+- Do not commit anything.
+- Do not implement Stage 5 yet.
+
+Return:
+1. Git status and latest commits.
+2. Your understanding of the existing architecture.
+3. Proposed payroll design and configuration structure.
+4. Proposed API contract and request/response examples.
+5. Detailed implementation steps and files expected to change.
+6. Risks, assumptions, and decisions that require my approval.
+
+Wait for my approval before making any changes.
+````
+
+## 14. Stage 5 request
+
+````text
+Stage 4 has been committed successfully:
+
+`1d6c938 Add employee REST API with integration tests`
+
+Now prepare **Stage 5: Payroll Calculation Engine**.
+
+### Important rules
+- Start with a read-only inspection.
+- Check `git status` first. If there are uncommitted changes, stop and report them.
+- Review the existing Domain, Application, Infrastructure, API, and UnitTests architecture.
+- Review the existing integration test patterns.
+- Do not modify, create, or delete any files.
+- Do not implement anything yet.
+- Do not commit anything.
+
+### Stage 5 requirements
+
+Implement a monthly employee payslip calculation with:
+
+1. **Gross Salary**
+   - Base monthly salary + allowances.
+
+2. **Progressive Income Tax**
+   - Configurable tax brackets and rates.
+   - Calculate tax progressively, not by applying one rate to the entire salary.
+   - Brackets and rates must not be hardcoded in business logic.
+
+3. **Social Insurance**
+   - Configurable percentage of base salary.
+   - Support an optional maximum salary cap.
+   - Configuration must not be hardcoded in business logic.
+
+4. **Other Deductions**
+   - Support additional deductions.
+
+5. **Net Salary**
+   - Gross salary - income tax - social insurance - other deductions.
+
+6. **Payslip API**
+   - `GET /api/employees/{id}/payslip?month=2026-03`
+
+7. **Business rules and edge cases**
+   - Inactive employees.
+   - Zero allowances.
+   - Tax bracket boundaries.
+   - Optional insurance cap.
+   - Rounding and decimal precision.
+   - Invalid month and invalid input values.
+
+### Architecture expectations
+Keep the existing Clean Architecture structure and follow its current conventions.
+
+- Domain: payroll calculation concepts and business rules where appropriate.
+- Application: payslip DTOs, calculation orchestration, and abstractions.
+- Infrastructure: configuration loading and implementations where appropriate.
+- API: payslip endpoint and consistent ProblemDetails errors.
+- UnitTests: isolated payroll calculation tests.
+- IntegrationTests: test the actual payslip API pipeline.
+
+Use `decimal` for all monetary calculations.
+
+### Configuration and assumptions
+The assessment does not provide official tax brackets or rates.
+
+Do not invent or present tax rates as official. Propose illustrative sample values stored in configuration, clearly label them as assumptions, and document them in the README.
+
+### Your response
+Prepare a detailed implementation plan covering:
+- Files to create or modify.
+- Responsibilities of each layer.
+- Payroll calculation algorithm.
+- Configuration structure and validation.
+- API request/response contract.
+- Inactive employee behavior.
+- Rounding strategy.
+- Unit and integration test cases.
+- Risks and design decisions.
+
+Wait for my approval before implementing Stage 5.
+````
+
+## 15. Stage 5 approval
+
+````text
+I reviewed the Stage 5 plan and approve its overall architecture and business decisions.
+
+Before implementation, please incorporate these additional requirements:
+
+1. **Strict configuration validation**
+   - Ensure tax brackets are ordered correctly.
+   - The first bracket must start from zero.
+   - The final bracket must be unlimited.
+   - Reject invalid, missing, overlapping, or inconsistent bracket definitions.
+   - Detect unknown or misspelled configuration keys instead of silently ignoring them.
+   - Fail application startup with a clear, actionable error message when payroll configuration is invalid.
+
+2. **Date validation**
+   - Reuse the existing `TimeProvider` abstraction.
+   - Do not use `DateTime.Now` or `DateTime.Today` directly in business logic.
+   - Ensure current-month and future-month validation is deterministic and unit-testable.
+
+3. **Progressive tax calculation**
+   - Add explicit tests for every bracket boundary.
+   - Test the exact boundary, 0.01 below, and 0.01 above.
+   - Verify that only the portion of income belonging to each bracket is taxed at that bracket's rate.
+
+4. **Rounding**
+   - Keep the approved strategy: two decimal places, midpoint rounding away from zero.
+   - Round total tax and total insurance once, not individual bracket calculations.
+   - Ensure the final payslip totals reconcile.
+
+Keep all six previously proposed business decisions.
+
+Do not introduce database tables or migrations for payroll in this stage.
+
+You are now authorized to implement Stage 5.
+
+Implementation rules:
+- Follow the approved plan and existing project conventions.
+- Do not modify existing employee CRUD behavior.
+- Add meaningful unit and integration tests.
+- Build and run all tests.
+- Report exact test counts and build warnings/errors.
+- Review the final Git diff.
+- Update README and AI usage documentation.
+- Do not commit anything.
+- Do not start Stage 6 without my approval.
+
+Start implementation now.
+````
+
+## 16. Stage 5 review
+
+````text
+Stage 5 implementation is complete. Before committing, perform a final read-only review.
+
+1. Run:
+   - `git status --short`
+   - `git diff --check`
+   - `git diff --stat`
+   - `git diff` for all tracked changes.
+2. Review all newly created Payroll files as well; do not review only tracked diffs.
+3. Check for:
+   - Business logic leaking into Infrastructure or API.
+   - Incorrect progressive tax calculations or bracket boundaries.
+   - Rounding inconsistencies.
+   - Missing or weak validation.
+   - Configuration validation gaps.
+   - Incorrect HTTP status codes or ProblemDetails responses.
+   - Missing cancellation token propagation.
+   - Tests that don't actually verify the intended behavior.
+4. Verify Employee CRUD behavior remains unchanged.
+5. Do not modify any files.
+6. Do not commit.
+7. Report only actionable findings, with file names and line numbers. If no issues are found, explicitly say so.
+
+Do not start Stage 6.
+````
+
+## 17. Stage 5 review fixes
+
+````text
+Yes, fix all three findings.
+
+Please follow these constraints:
+
+1. **Blank configuration values**
+   - Reject `MaxInsurableSalary` when the setting is explicitly present but blank or whitespace.
+   - Continue allowing it to be completely omitted.
+   - Reject a blank `UpTo` on the final tax bracket if explicitly provided.
+   - Continue allowing the final bracket's `UpTo` to be omitted.
+   - Add focused tests for both cases, including valid omitted values.
+
+2. **Culture-independent unit tests**
+   - Replace culture-dependent decimal parsing in the identified payroll unit tests with `CultureInfo.InvariantCulture`.
+   - Review all payroll unit tests for similar culture-dependent parsing.
+   - Do not change production calculation behavior.
+   - Run the affected tests under a culture that uses a decimal comma, such as `de-DE`, to verify the fix.
+
+3. **README**
+   - Update the deduction-extension explanation to include all affected files:
+     `PayslipCalculator`, `PayrollPolicy`, `Payslip`, `PayslipResponse`, `PayrollOptions`, and `PayrollSettingsLoader`.
+   - Keep the explanation concise and accurate.
+
+After the fixes:
+
+- Run a full solution build.
+- Run all unit tests.
+- Run all integration tests against SQL Server.
+- Run `git diff --check`.
+- Verify the existing Employee CRUD behavior remains unchanged.
+- Report exact test counts and results.
+- List every modified file and explain why it changed.
+
+Do not commit.
+Do not start Stage 6.
+Do not make unrelated refactoring or design changes.
+
+Stop after reporting the results and wait for my approval.
+````

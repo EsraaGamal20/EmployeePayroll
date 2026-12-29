@@ -1,4 +1,5 @@
 using EmployeePayroll.Application.Employees;
+using EmployeePayroll.Infrastructure.Payroll;
 using EmployeePayroll.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +25,7 @@ public static class DependencyInjection
 
         services.AddDbContext<EmployeePayrollDbContext>(options => options.UseSqlServer(connectionString));
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
+        services.AddSingleton(PayrollSettingsLoader.Load(configuration));
         services.AddHealthChecks().AddDbContextCheck<EmployeePayrollDbContext>();
 
         return services;

@@ -57,6 +57,16 @@ public class ApiFactory(IMessageSink messageSink) : WebApplicationFactory<Progra
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:EmployeePayroll", _database.ConnectionString);
         builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
+
+        builder.UseSetting("Payroll:TaxBrackets:0:UpTo", "5000");
+        builder.UseSetting("Payroll:TaxBrackets:0:Rate", "0");
+        builder.UseSetting("Payroll:TaxBrackets:1:Rate", "0.10");
+        builder.UseSetting("Payroll:SocialInsurance:Rate", "0.05");
+        builder.UseSetting("Payroll:SocialInsurance:MaxInsurableSalary", "10000");
+        builder.UseSetting("Payroll:Allowances:0:Name", "Housing");
+        builder.UseSetting("Payroll:Allowances:0:Amount", "1000");
+        builder.UseSetting("Payroll:OtherDeductions:0:Name", "Health plan");
+        builder.UseSetting("Payroll:OtherDeductions:0:Amount", "50");
     }
 
     private async Task MigrateAsync()

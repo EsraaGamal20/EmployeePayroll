@@ -109,3 +109,38 @@ What the AI assistant produced at each stage, and the decisions behind it. The p
 | Run the test API in a `Testing` environment | The development connection string, migration and seeding are never used. |
 
 **Verification:** besides the automated tests, headless Edge called the running API from `http://localhost:5173` (allowed) and `http://localhost:5174` (blocked). An interrupted test run and a failed cleanup were both provoked to confirm that the database name is reported.
+
+## Stage 5: Payroll calculation
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The first request was stopped because Stage 4 was not committed yet. After the commit, the assistant proposed a plan with six business decisions. The developer approved them and asked for strict configuration checks, a testable current date and tests at every bracket limit.
+
+**AI-generated:** all Stage 5 code and tests, the sample payroll values, and the README changes.
+
+**Produced**
+
+- The payroll rules and calculation in Domain, with no dependency on configuration, HTTP or EF Core.
+- `PayslipService`, which checks the month and whether the employee can be paid.
+- A configuration loader that stops startup if the payroll settings are invalid.
+- The payslip endpoint, with unit and integration tests.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Give a bracket only an upper limit | It starts where the previous one ends, so a gap cannot be configured, and the first always starts at zero. |
+| Round total tax and insurance once, and derive net from the rounded values | Rounding each bracket adds small errors, and the payslip must add up. |
+| Keep the sample rates in the Development settings only | They are not official, so another environment must not use them unnoticed. |
+| Reject unknown configuration keys | A misspelled cap would otherwise be ignored and overcharge employees. |
+| Take allowances and deductions from configuration | The brief describes them as fixed amounts. The calculator receives them as lists, so per-employee amounts would not change it. |
+| Return 409 when an employee cannot be paid | The request is valid, but the employee's current data prevents a payslip. |
+| Do not store payslips | The brief asks for a calculation, and storing them needs rules for issuing and correcting them. |
+
+**Found by testing:** .NET hides the name of a misspelled setting inside a list behind a general error. The loader now includes the inner messages.
+
+**Found by review:** before the commit, the developer asked the assistant for a read-only review of its own work, then approved fixes for all three findings.
+
+- A blank insurance cap was read as "no cap". Blank limits now stop startup.
+- 21 payroll unit tests failed on computers that use a decimal comma. They now parse numbers and dates independently of regional settings.
+- The README named only two of the six files involved in adding a deduction type.
