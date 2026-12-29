@@ -24,6 +24,7 @@ public static class DependencyInjection
 
         services.AddDbContext<EmployeePayrollDbContext>(options => options.UseSqlServer(connectionString));
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
+        services.AddHealthChecks().AddDbContextCheck<EmployeePayrollDbContext>();
 
         return services;
     }

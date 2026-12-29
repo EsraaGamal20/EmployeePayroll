@@ -483,3 +483,95 @@ Present the final implementation report with build results, unit test results, m
 
 Do not commit automatically and do not start Stage 4 without my explicit approval.
 ````
+
+## 11. Stage 4 request
+
+````text
+Stage 3 has been successfully committed.
+
+Latest commits:
+- `c62c64d` — Add SQL Server persistence with EF Core
+- `526b043` — Add employee domain model, validation and application service
+
+I approve moving to Stage 4: ASP.NET Core Web API.
+
+Before modifying any files, inspect the existing solution and present a detailed implementation plan.
+
+Stage 4 scope:
+
+1. Implement REST API endpoints for Employee CRUD using the existing Application services.
+2. Add Swagger / OpenAPI documentation and ensure Swagger UI is accessible in Development.
+3. Configure centralized exception handling using ASP.NET Core ProblemDetails.
+4. Map exceptions consistently:
+   - Validation errors → 400
+   - Not found → 404
+   - Duplicate email / conflicts → 409
+   - Unexpected errors → 500
+5. Use correct HTTP status codes and response contracts.
+6. Support pagination, search and filtering through the existing application query model.
+7. Configure CORS for the React development client.
+8. Add API health checks.
+9. Add API integration tests where practical, without weakening the existing unit-test isolation.
+10. Update README and AI usage documentation.
+
+Constraints:
+- Follow the existing Clean Architecture boundaries.
+- Controllers must depend on Application abstractions, not Infrastructure implementations.
+- Use asynchronous endpoints and CancellationToken.
+- Do not add authentication, authorization, payroll calculation, or frontend implementation in this stage.
+- Avoid unnecessary packages and abstractions.
+- Preserve all existing functionality and tests.
+- Do not commit automatically.
+- Do not start Stage 5 without my explicit approval.
+
+Verification:
+- Build the full solution.
+- Run all existing unit tests.
+- Run the new API tests.
+- Verify Swagger and API endpoints.
+- Report actual results; never claim tests passed unless they were executed.
+
+Present the plan and any concerns first. Wait for my approval before implementing Stage 4.
+````
+
+## 12. Stage 4 approval
+
+````text
+I approve the Stage 4 plan, including real SQL Server integration tests on `.\SQLEXPRESS` and the two proposed packages.
+
+Please apply these additional safeguards:
+
+1. **Integration test database safety**
+   - Generate a unique database name for each test run.
+   - Verify that the database does not already exist before creating it.
+   - Drop only the database created by the current test run.
+   - Never modify or drop `EmployeePayrollDb` or any pre-existing database.
+   - If cleanup fails or the test process is interrupted, report the exact leftover database name and document safe manual cleanup instructions.
+   - Ensure tests do not run destructive operations against the development database.
+
+2. **CORS**
+   - Keep allowed origins configurable through application configuration.
+   - Use `http://localhost:5173` as the Development default.
+   - Do not use `AllowAnyOrigin`.
+   - Verify preflight requests and actual browser requests.
+
+3. **Exception handling**
+   - Return a consistent ProblemDetails response for unexpected 500 errors.
+   - Never expose stack traces, SQL details, or internal exception messages in production responses.
+   - Log the full exception details server-side.
+
+4. **API behavior**
+   - Preserve the existing Application and Domain business rules.
+   - Ensure enum values are serialized as strings consistently in both JSON responses and OpenAPI schemas.
+   - Ensure malformed JSON and validation errors use the same ProblemDetails format and camelCase field names.
+   - Verify that POST returns 201 with a correct Location header and DELETE returns 204.
+
+5. **Tests and documentation**
+   - Keep all existing unit tests independent of SQL Server.
+   - Clearly document that integration tests require SQL Server.
+   - Add a safe, explicit command for running unit tests separately from integration tests.
+
+Implement Stage 4 only after these conditions are incorporated. Do not commit automatically and do not start Stage 5 without my explicit approval.
+
+Run the full build, all unit tests, and integration tests. Report actual results and any remaining limitations.
+````

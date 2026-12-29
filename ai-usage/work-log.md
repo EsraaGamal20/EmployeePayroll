@@ -81,3 +81,31 @@ What the AI assistant produced at each stage, and the decisions behind it. The p
 | Pin `dotnet-ef` in a local tool manifest | Everyone uses the version that matches the EF Core packages. |
 
 **Verification:** a throwaway program, not included in the repository, exercised the service and repository against a temporary SQL Server database, which it created and then dropped.
+
+## Stage 4: ASP.NET Core Web API
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The assistant inspected the code and proposed a plan with four concerns. The developer approved it, chose real SQL Server for the integration tests, and added safeguards for test databases, CORS and error responses.
+
+**AI-generated:** all Stage 4 code and tests, and the README changes.
+
+**Produced**
+
+- `EmployeesController`, the exception handler, the response for unreadable requests, CORS setup and a health check.
+- XML comments, status codes and string enum values in Swagger.
+- An integration test project that runs the API against a temporary SQL Server database.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Leave unexpected exceptions to ASP.NET Core's default handler | It already logs the full exception and returns a generic 500, so there is no custom code that could leak details. |
+| Replace the default response for unreadable JSON | It used field names such as `$.hireDate` and messages containing .NET type names. |
+| Reject numbers sent as strings, and enum values sent as numbers | The API accepts exactly what Swagger documents. |
+| Reject `*` as a CORS origin at startup | ASP.NET Core would treat it as "any origin". |
+| Redirect to HTTPS only outside Development | Browsers reject redirected CORS preflight requests. |
+| Test against SQL Server, not a fake repository | It covers the real queries, migration and unique index. |
+| Run the test API in a `Testing` environment | The development connection string, migration and seeding are never used. |
+
+**Verification:** besides the automated tests, headless Edge called the running API from `http://localhost:5173` (allowed) and `http://localhost:5174` (blocked). An interrupted test run and a failed cleanup were both provoked to confirm that the database name is reported.

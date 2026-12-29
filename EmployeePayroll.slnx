@@ -6,6 +6,7 @@
     <Project Path="src/EmployeePayroll.Infrastructure/EmployeePayroll.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/EmployeePayroll.IntegrationTests/EmployeePayroll.IntegrationTests.csproj" />
     <Project Path="tests/EmployeePayroll.UnitTests/EmployeePayroll.UnitTests.csproj" />
   </Folder>
 </Solution>

@@ -2,7 +2,7 @@
 
 Employee management and payroll calculation application, built as a technical assessment.
 
-> **Status:** Stage 3. The employee domain model, validation, application service and SQL Server persistence are implemented. API endpoints, payroll and the UI are not implemented yet.
+> **Status:** Stage 4. Employee management is available through the REST API, with SQL Server persistence. Payroll and the UI are not implemented yet.
 
 ## Technology
 
@@ -28,6 +28,7 @@ API ──────────► Application ──► Domain
 | `EmployeePayroll.Infrastructure` | Persistence and other external concerns. | Application, Domain |
 | `EmployeePayroll.API` | HTTP endpoints, middleware and application startup. | Application, Infrastructure |
 | `EmployeePayroll.UnitTests` | Isolated tests of business logic and validation. | Application, Domain |
+| `EmployeePayroll.IntegrationTests` | Tests of the running API with a real SQL Server database. | API |
 
 The API references Infrastructure only to register its services at startup. Controllers depend on Application.
 
@@ -47,13 +48,20 @@ Use cases are plain service methods. MediatR or CQRS would add indirection witho
 - `EmployeeRepository` implements the Application layer's `IEmployeeRepository`, so nothing outside Infrastructure depends on EF Core apart from its design-time package in the API project.
 - A **unique index** on the normalized email covers the case the service check cannot: two simultaneous requests with the same email. Infrastructure translates that database error into the same `DuplicateEmailException` the service throws.
 - Column lengths and salary precision come from constants on `Employee`, so the database and the validation rules cannot drift apart.
-- Repository behaviour was checked against a real SQL Server and not EF Core's in-memory provider, which does not enforce unique indexes. That check is not part of the automated tests.
+- Repository behaviour was checked against a real SQL Server and not EF Core's in-memory provider, which does not enforce unique indexes. The integration tests do the same.
+
+### API and error handling
+
+- Controllers only translate between HTTP and `IEmployeeService`. They contain no business rules and no `try/catch`.
+- `ApiExceptionHandler` turns the Application layer's exceptions into responses. Every error uses the Problem Details format (RFC 7807).
+- Malformed JSON and validation errors return the same response, with camelCase field names. A problem with the body as a whole has an empty field name.
+- Unexpected errors return a generic 500 in every environment. The full exception is only logged on the server, and the response's `traceId` identifies the request.
 
 ## Repository layout
 
 ```
 src/                        Backend projects
-tests/                      Backend unit tests
+tests/                      Backend unit and integration tests
 employee-payroll-client/    React frontend
 ai-usage/                   AI prompts and a log of AI-assisted work
 Directory.Build.props       Build settings shared by all .NET projects
@@ -71,13 +79,45 @@ From the repository root:
 
 ```
 dotnet build
-dotnet test
 dotnet run --project src/EmployeePayroll.API --launch-profile http
 ```
 
 Swagger UI is available in Development at <http://localhost:5085/swagger>.
 
 For HTTPS, use `--launch-profile https`. You may need to trust the development certificate first with `dotnet dev-certs https --trust`.
+
+### Tests
+
+Unit tests need only the .NET SDK. They never connect to a database:
+
+```
+dotnet test tests/EmployeePayroll.UnitTests
+```
+
+Integration tests **require SQL Server**, by default the local `SQLEXPRESS` instance with Windows Authentication, and permission to create databases:
+
+```
+dotnet test tests/EmployeePayroll.IntegrationTests
+```
+
+`dotnet test` without a path runs both. To use another server, set `INTEGRATION_TESTS_CONNECTION_STRING`. Any database named in it is ignored.
+
+Each run creates its own databases, named `EmployeePayrollDb_Tests_<random id>`, and drops only those. It never uses `EmployeePayrollDb`.
+
+**Leftover test databases.** If a run is interrupted, its database may remain. The main database's name is printed when the run starts, and the next run lists any test databases it finds without changing them. To remove one:
+
+1. Make sure no integration tests are running.
+2. List the test databases:
+
+   ```
+   sqlcmd -S .\SQLEXPRESS -E -C -Q "SELECT name, create_date FROM sys.databases WHERE name LIKE 'EmployeePayrollDb[_]Tests[_]%'"
+   ```
+
+3. Drop one by its exact name, and check that the name contains `_Tests_`:
+
+   ```
+   sqlcmd -S .\SQLEXPRESS -E -C -Q "DROP DATABASE [EmployeePayrollDb_Tests_<random id>]"
+   ```
 
 ### Database
 
@@ -98,6 +138,10 @@ dotnet tool restore
 dotnet ef database update --project src/EmployeePayroll.Infrastructure --startup-project src/EmployeePayroll.API
 ```
 
+### CORS
+
+Browser apps can call the API only from the origins listed in `Cors:AllowedOrigins`. Development allows `http://localhost:5173`, and other environments allow none by default. To add an origin, set `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1` and so on. The API does not start if an origin is `*`.
+
 ### Frontend
 
 ```
@@ -107,6 +151,21 @@ npm run dev
 ```
 
 The development server prints its address, by default <http://localhost:5173>. Use `npm run build` for a production build and `npm run lint` to lint.
+
+## API
+
+| Endpoint | Success | Errors |
+|---|---|---|
+| `GET /api/employees` | 200 | 400 |
+| `GET /api/employees/{id}` | 200 | 404 |
+| `POST /api/employees` | 201 with a `Location` header | 400, 409 |
+| `PUT /api/employees/{id}` | 200 | 400, 404, 409 |
+| `DELETE /api/employees/{id}` | 204 | 404 |
+| `GET /health` | 200 | 503 if the database is unreachable |
+
+The list accepts `search` (part of the name), `department` (exact), `status`, `page` and `pageSize`, for example `/api/employees?search=mona&status=Active&page=1&pageSize=10`.
+
+Swagger documents the employee endpoints. `/health` returns plain text and is not listed there.
 
 ## Assumptions
 
@@ -122,7 +181,8 @@ The assessment does not specify these points:
 
 ## Known limitations
 
-- Employee use cases are not reachable through the API yet, because there are no controllers.
+- The API has no authentication, so anyone who can reach it can read and change employee data.
+- Swagger shows required request fields as nullable, because the API accepts a missing value in order to report it clearly. The field descriptions state the rules.
 - If two people edit the same employee at once, the last save wins.
 - Case-insensitive search relies on the database's default collation being case-insensitive.
 - The frontend is a placeholder page and does not call the API.
