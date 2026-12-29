@@ -27,3 +27,29 @@ What the AI assistant produced at each stage, and the decisions behind it. The p
 | Leave out EF Core, FluentValidation, React Router, Axios and Vitest | Each will be added in the stage that first uses it. |
 
 **Not included:** business logic, entities, unit tests and Git initialization.
+
+## Stage 2: Domain and Application layers
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The assistant read the assessment brief and proposed a design. The developer approved it with adjustments before any code was written.
+
+**AI-generated:** all Stage 2 code and tests, and the README changes.
+
+**Produced**
+
+- `Employee` and `EmployeeStatus` in Domain.
+- Requests, response, list query, validators, repository interface and `EmployeeService` in Application.
+- Unit tests for the entity, the validators and the service, using a handwritten fake repository and a fixed clock.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Check email uniqueness in the service, not a validator | Validators stay free of data access, and a duplicate can be reported as a conflict (409) instead of invalid input (400). |
+| One `Employee.NormalizeEmail` method | Storage and the duplicate check cannot disagree about what counts as the same email. |
+| Share field rules through `IEmployeeDetails` | Create and update have the same rules, so they are written once. |
+| Nullable request fields | A missing date, salary or status is reported instead of becoming a default value. |
+| Use .NET's `TimeProvider` | Date validation can be tested without a custom clock interface. |
+| Register validators by hand | Three lines of code do not justify another package. |
+| Do not register `EmployeeService` yet | It needs a repository implementation, and ASP.NET Core checks registrations at startup in Development. |

@@ -212,3 +212,181 @@ I'll install Git for Windows before Stage 2 so we can maintain meaningful commit
 
 Proceed with Stage 1.
 ````
+
+## 4. Assessment brief and SQL Server
+
+````text
+Thanks for the update.
+
+Regarding the assessment brief:
+- I've already provided the full assessment PDF.
+- It doesn't specify actual payroll figures or worked examples.
+- We can use illustrative, configurable tax brackets and insurance rates, clearly documenting our assumptions in the README.
+
+Regarding SQL Server:
+- I prefer SQL Server Developer Edition rather than assuming SQLEXPRESS.
+- Please inspect the available SQL Server instances and connectivity before deciding on the connection string.
+- Keep database-specific implementation for Stage 3.
+
+I'll install Git for Windows and commit Stage 1 before requesting Stage 2.
+
+For now, Stage 1 is complete. Please wait for my Stage 2 request.
+````
+
+## 5. Swagger / OpenAPI requirement
+
+````text
+One additional requirement: Swagger / OpenAPI must be properly configured for the API.
+
+Please make sure that:
+- Swagger UI is enabled in the Development environment.
+- All API endpoints are documented and accessible through Swagger.
+- Request and response DTOs are displayed correctly.
+- API response status codes are documented.
+- XML documentation comments are enabled where useful.
+- Swagger supports testing API requests directly through the browser.
+
+Keep the configuration clean and avoid unnecessary packages.
+
+Please include this requirement in the upcoming stages, especially Stage 4 when implementing the controllers.
+````
+
+## 6. Stage 2 request
+
+````text
+# Stage 2 – Domain and Application Layers
+
+Implement Stage 2 only.
+
+First inspect the existing solution and propose a plan. Wait for approval before coding.
+
+## 1. Domain Layer
+
+Create the Employee entity with:
+
+- Id
+- FullName
+- Email
+- JobTitle
+- Department
+- HireDate
+- BaseMonthlySalary
+- Status
+
+Create an EmployeeStatus enum:
+- Active
+- Inactive
+
+Use appropriate types, especially decimal for salary.
+
+Implement domain-level invariants where appropriate.
+
+Avoid unnecessary setters and allow controlled modification of employee data.
+
+## 2. Application Layer
+
+Implement:
+
+- Employee DTOs.
+- CreateEmployeeRequest.
+- UpdateEmployeeRequest.
+- EmployeeResponse.
+- EmployeeListQuery.
+- PagedResult<T>.
+- Employee validation using FluentValidation.
+- Employee repository interface.
+- Application service interfaces or focused use-case handlers.
+
+Validation requirements:
+
+- FullName is required and maximum 100 characters.
+- Email is required and must have a valid email format.
+- Email must be unique.
+- JobTitle is required.
+- Department is required.
+- HireDate is required and cannot be in the future.
+- BaseMonthlySalary must be greater than zero.
+- Status must be Active or Inactive.
+
+Important:
+- Unique email validation must use an abstraction, not Infrastructure directly.
+- Update validation must exclude the current employee when checking email uniqueness.
+- Do not trust frontend validation.
+- Keep validation testable independently.
+
+## 3. Design Decisions
+
+Use a suitable abstraction for the current date if required to make date validation deterministic in tests.
+
+Do not introduce MediatR or CQRS unless there is a clear benefit for this assessment.
+
+## 4. Tests
+
+Create isolated unit tests for:
+- Valid employee creation.
+- Missing required fields.
+- Full name exceeding 100 characters.
+- Invalid email.
+- Future hire date.
+- Zero or negative salary.
+- Duplicate email.
+- Updating an employee without changing their email.
+
+No database or network access in these tests.
+
+## Restrictions
+
+- No EF Core implementation yet.
+- No controllers yet.
+- No React functionality yet.
+- No payroll functionality yet.
+
+Build and run all relevant tests before finishing.
+
+Stop after Stage 2.
+````
+
+## 7. Stage 2 design approval
+
+````text
+I approve the Stage 2 design with the following minor adjustments:
+
+1. Keep all the proposed architecture and domain design decisions.
+2. The additional 100-character limits for JobTitle and Department are acceptable, but document them as design assumptions rather than original assessment requirements.
+3. Keep email validation practical and avoid overly restrictive regex patterns.
+4. Ensure email normalization is consistent across create, update, duplicate checking, and database uniqueness.
+5. Keep TimeProvider injectable and make date validation deterministic in unit tests.
+6. Ensure domain invariants are enforced consistently in both creation and update operations.
+
+One important point: do not start Stage 2 until Git is installed and Stage 1 has been committed.
+
+After that, implement only Stage 2, run all tests, verify the build, and report the results.
+
+Swagger/OpenAPI remains a mandatory project requirement for Stage 4.
+
+Do not proceed to Stage 3 without my approval.
+````
+
+## 8. Stage 2 go-ahead
+
+````text
+Git is now working correctly, and Stage 1 has been committed.
+
+Please verify the repository state and the initial commit.
+
+You are now approved to implement Stage 2 exactly according to the previously approved plan and design decisions.
+
+Important:
+- Implement Domain and Application layers only.
+- Add FluentValidation 12.2.0.
+- Implement Employee entity and domain invariants.
+- Implement employee DTOs, repository abstraction, service, and validators.
+- Use TimeProvider for deterministic date validation.
+- Implement email normalization consistently.
+- Add all planned unit tests, including edge cases.
+- Keep the architecture clean and avoid unnecessary abstractions.
+- Do not implement Infrastructure, EF Core, SQL Server, API controllers, or frontend functionality yet.
+- Do not start Stage 3 without my approval.
+
+Run the backend build and all unit tests, fix any failures, and provide a detailed implementation report including the changed files and test results.
+````
