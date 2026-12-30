@@ -179,13 +179,21 @@ Each run creates its own databases, named `EmployeePayrollDb_Tests_<random id>`,
 
 ### Database
 
-In Development, starting the API creates the database, applies pending migrations and, if there are no employees, adds six samples.
+In Development, starting the API creates the database if it does not exist, applies pending migrations and, if there are no employees, adds six samples. Existing employees are never changed. The API logs the database and server it uses. If it cannot reach or prepare the database, it stops with an error that names both.
 
 The development connection string in `src/EmployeePayroll.API/appsettings.Development.json` uses Windows Authentication with a local instance named `SQLEXPRESS`. It contains no credentials. To use another server, set an environment variable, for example in PowerShell:
 
 ```
 $env:ConnectionStrings__EmployeePayroll = "Server=localhost;Database=EmployeePayrollDb;Trusted_Connection=True;TrustServerCertificate=True;"
 ```
+
+To keep the setting, or if it contains a password, store it in User Secrets instead:
+
+```
+dotnet user-secrets set "ConnectionStrings:EmployeePayroll" "<connection string>" --project src/EmployeePayroll.API
+```
+
+If both are set, the environment variable wins. The `dotnet ef` commands below read the environment variable but not User Secrets.
 
 Other environments have no default: the API does not start without this variable, and it does not migrate or seed the database. Never commit a connection string that contains a password.
 

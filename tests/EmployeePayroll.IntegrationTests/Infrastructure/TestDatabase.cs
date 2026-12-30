@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 namespace EmployeePayroll.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// A temporary SQL Server database. It is only ever dropped by the instance that created it.
+/// A temporary SQL Server database. It is only ever dropped by the instance that created or reserved it.
 /// </summary>
 public sealed class TestDatabase
 {
@@ -14,7 +14,7 @@ public sealed class TestDatabase
         @"Server=.\SQLEXPRESS;Trusted_Connection=True;TrustServerCertificate=True;";
 
     private readonly string _masterConnectionString;
-    private bool _createdByThisInstance;
+    private bool _isOwned;
 
     public TestDatabase()
         : this(NamePrefix + Guid.NewGuid().ToString("N"))
@@ -49,13 +49,24 @@ public sealed class TestDatabase
 
         // SQL Server also rejects CREATE DATABASE for an existing name, so the flag is only set for a new database.
         await ExecuteAsync($"CREATE DATABASE [{Name}]");
-        _createdByThisInstance = true;
+        _isOwned = true;
     }
 
-    /// <summary>Drops the database if this instance created it. Otherwise does nothing.</summary>
+    /// <summary>For a test of code that creates the database itself. It must not exist yet.</summary>
+    public async Task ReserveAsync()
+    {
+        if (await ExistsAsync())
+        {
+            throw new InvalidOperationException($"Database '{Name}' already exists. It was not changed.");
+        }
+
+        _isOwned = true;
+    }
+
+    /// <summary>Drops the database if this instance created or reserved it. Otherwise does nothing.</summary>
     public async Task DropAsync()
     {
-        if (!_createdByThisInstance)
+        if (!_isOwned || !await ExistsAsync())
         {
             return;
         }
@@ -63,7 +74,7 @@ public sealed class TestDatabase
         try
         {
             await ExecuteAsync($"ALTER DATABASE [{Name}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{Name}]");
-            _createdByThisInstance = false;
+            _isOwned = false;
         }
         catch (SqlException exception)
         {
