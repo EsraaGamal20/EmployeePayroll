@@ -236,4 +236,4 @@ The assessment does not specify these points:
 - If two people edit the same employee at once, the last save wins.
 - Payslips are not stored, and salaries, statuses and rates have no history. A payslip for a past month uses today's values, so it can change.
 - Case-insensitive search relies on the database's default collation being case-insensitive.
-- The frontend is a placeholder page and does not call the API.
+- The frontend accepts salaries up to 9,999,999,999,999.99. JavaScript numbers cannot hold larger amounts exactly to the cent. The API and database accept up to 9,999,999,999,999,999.99.
