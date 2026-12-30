@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode, type SyntheticEvent } from 'react'
+import { placeToastRegion } from './toastRegion.ts'
 
 interface ConfirmDialogProps {
   /** Keep the dialog rendered and change this, so the browser can return focus when it closes. */
@@ -38,7 +39,11 @@ export function ConfirmDialog({
     } else if (!open && dialog?.open) {
       dialog.close()
     }
+    placeToastRegion()
   }, [open])
+
+  // If the page is left while the dialog is open, the toasts must not disappear with it.
+  useEffect(() => placeToastRegion, [])
 
   function handleEscape(event: SyntheticEvent) {
     if (isBusy) {

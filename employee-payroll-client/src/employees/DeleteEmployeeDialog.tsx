@@ -5,6 +5,7 @@ import type { Employee } from '../api/types.ts'
 import { Alert } from '../components/Alert.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { RequestError } from '../components/RequestError.tsx'
+import { useNotification } from '../hooks/useNotification.ts'
 
 interface DeleteEmployeeDialogProps {
   /** The dialog is open while there is an employee. */
@@ -18,7 +19,7 @@ interface DeleteEmployeeDialogProps {
 /** Asks for confirmation and deletes the employee. After a failure it stays open, so the user can try again. */
 export function DeleteEmployeeDialog({ employee, onCancel, onDeleted, onNotFound }: DeleteEmployeeDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false)
-  const [error, setError] = useState<unknown>()
+  const [error, setError] = useNotification<unknown>()
 
   async function handleConfirm() {
     if (!employee || isDeleting) {
@@ -55,7 +56,7 @@ export function DeleteEmployeeDialog({ employee, onCancel, onDeleted, onNotFound
       title={`Delete ${employee?.fullName ?? 'employee'}?`}
       confirmLabel="Delete"
       busyLabel={isDeleting ? 'Deleting…' : undefined}
-      error={error !== undefined && <DeleteError error={error} />}
+      error={error !== undefined && <DeleteError error={error} onDismiss={() => setError(undefined)} />}
       onConfirm={handleConfirm}
       onCancel={handleCancel}
     >
@@ -64,10 +65,10 @@ export function DeleteEmployeeDialog({ employee, onCancel, onDeleted, onNotFound
   )
 }
 
-function DeleteError({ error }: { error: unknown }) {
+function DeleteError({ error, onDismiss }: { error: unknown; onDismiss: () => void }) {
   if (error instanceof ApiError && error.status === 409) {
     return (
-      <Alert variant="error" title="The employee was not deleted">
+      <Alert variant="error" title="The employee was not deleted" onDismiss={onDismiss}>
         <p>{error.problem?.detail ?? 'The request conflicts with the current data. Try again in a moment.'}</p>
       </Alert>
     )
@@ -78,6 +79,7 @@ function DeleteError({ error }: { error: unknown }) {
       error={error}
       networkMessage="Check your connection, then try again."
       message="The employee could not be deleted. Try again in a moment."
+      onDismiss={onDismiss}
     />
   )
 }

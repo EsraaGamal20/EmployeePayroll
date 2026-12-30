@@ -39,7 +39,7 @@ export function EmployeeListPage() {
   useEffect(() => {
     if (removedCount > 0) {
       resultsRef.current?.focus({ preventScroll: true })
-      // The message is at the top, and the deleted row can be far below it.
+      // The list starts at the top, and the deleted row can be far below it.
       window.scrollTo(0, 0)
     }
   }, [removedCount])
@@ -105,7 +105,11 @@ export function EmployeeListPage() {
           </Link>
         }
       />
-      {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
+      {notice && (
+        <Alert variant={notice.variant} onDismiss={clearNotice}>
+          {notice.text}
+        </Alert>
+      )}
       <EmployeeFilters filters={params} onChange={changeFilters} onClear={clearFilters} />
       <section className="results" aria-label="Results" ref={resultsRef} tabIndex={-1}>
         {renderResults()}

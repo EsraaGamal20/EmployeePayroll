@@ -9,6 +9,7 @@ import { FormField } from '../components/FormField.tsx'
 import { RequestError } from '../components/RequestError.tsx'
 import { useApiQuery } from '../hooks/useApiQuery.ts'
 import { useFieldErrors } from '../hooks/useFieldErrors.ts'
+import { useNotification } from '../hooks/useNotification.ts'
 import { getToday } from '../utils/dates.ts'
 import { toDepartmentOptions } from './departments.ts'
 import { EmployeeNotFound } from './EmployeeNotFound.tsx'
@@ -30,7 +31,7 @@ interface EmployeeFormProps {
 export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: EmployeeFormProps) {
   const [values, setValues] = useState(initialValues)
   const { formRef, fieldErrors, showFieldErrors, clearFieldError } = useFieldErrors<EmployeeField>()
-  const [saveError, setSaveError] = useState<unknown>()
+  const [saveError, setSaveError] = useNotification<unknown>()
   const [isSaving, setIsSaving] = useState(false)
   const isMounted = useRef(false)
   const departmentRef = useRef<HTMLInputElement>(null)
@@ -159,8 +160,7 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
           </select>
         )}
       </FormField>
-      {/* Next to the button, because the top of the form can be out of view on a small screen. */}
-      {saveError !== undefined && <SaveError error={saveError} />}
+      {saveError !== undefined && <SaveError error={saveError} onDismiss={() => setSaveError(undefined)} />}
       <div className="form-actions">
         {/* aria-disabled keeps the keyboard focus here while saving. handleSubmit ignores further submits. */}
         <button type="submit" className="button button-primary" aria-disabled={isSaving}>
@@ -176,15 +176,15 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
 }
 
 /** Field errors are shown at their fields, so this covers only the rest. */
-function SaveError({ error }: { error: unknown }) {
+function SaveError({ error, onDismiss }: { error: unknown; onDismiss: () => void }) {
   if (error instanceof ApiError && error.status === 404) {
-    return <EmployeeNotFound />
+    return <EmployeeNotFound onDismiss={onDismiss} />
   }
 
   const { fields, others } = readSaveErrors(error)
   if (others.length > 0) {
     return (
-      <Alert variant="error" title="The employee was not saved">
+      <Alert variant="error" title="The employee was not saved" onDismiss={onDismiss}>
         {others.map((message) => (
           <p key={message}>{message}</p>
         ))}
@@ -200,6 +200,7 @@ function SaveError({ error }: { error: unknown }) {
       error={error}
       networkMessage="Check your connection, then save again. What you entered is still here."
       message="The employee could not be saved. What you entered is still here, so you can try again."
+      onDismiss={onDismiss}
     />
   )
 }

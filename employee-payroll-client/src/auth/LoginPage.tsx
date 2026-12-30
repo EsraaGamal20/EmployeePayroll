@@ -8,6 +8,7 @@ import { FormField } from '../components/FormField.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { RequestError } from '../components/RequestError.tsx'
 import { useFieldErrors } from '../hooks/useFieldErrors.ts'
+import { useNotification } from '../hooks/useNotification.ts'
 import { readReturnTo } from './returnTo.ts'
 import { endSession, getSessionStatus, saveSession, useSessionStatus, type SessionStatus } from './session.ts'
 
@@ -18,7 +19,7 @@ export function LoginPage() {
   const { search } = useLocation()
   const [values, setValues] = useState<LoginRequest>({ email: '', password: '' })
   const { formRef, fieldErrors, showFieldErrors, clearFieldError } = useFieldErrors<keyof LoginRequest>()
-  const [loginError, setLoginError] = useState<unknown>()
+  const [loginError, setLoginError] = useNotification<unknown>()
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const [isLoggingIn, setIsLoggingIn] = useState(false)
   const [hasTried, setHasTried] = useState(false)
@@ -79,7 +80,7 @@ export function LoginPage() {
       <p className="login-app-name">Employee Payroll</p>
       <div className="login-card">
         <PageHeader title="Log in" />
-        {!hasTried && <SessionMessage status={status} />}
+        {!hasTried && <SessionMessage key={status} initialStatus={status} />}
         {/* The browser's own validation is off, so all messages look the same. */}
         <form ref={formRef} className="login-form" noValidate onSubmit={handleSubmit}>
           <FormField label="Email" required error={fieldErrors.email}>
@@ -108,7 +109,7 @@ export function LoginPage() {
               </div>
             )}
           </FormField>
-          {loginError !== undefined && <LoginError error={loginError} />}
+          {loginError !== undefined && <LoginError error={loginError} onDismiss={() => setLoginError(undefined)} />}
           {/* aria-disabled keeps the keyboard focus here. handleSubmit ignores further submits. */}
           <button type="submit" className="button button-primary" aria-disabled={isLoggingIn}>
             Log in
@@ -142,17 +143,20 @@ function readFieldErrors(error: unknown): FieldErrors {
   return errors
 }
 
-function SessionMessage({ status }: { status: SessionStatus }) {
+function SessionMessage({ initialStatus }: { initialStatus: SessionStatus }) {
+  const [status, setStatus] = useNotification(initialStatus)
+  const dismiss = () => setStatus(undefined)
+
   if (status === 'ended') {
     return (
-      <Alert variant="warning">
+      <Alert variant="warning" onDismiss={dismiss}>
         <p>Your session has ended. Log in again to continue.</p>
       </Alert>
     )
   }
   if (status === 'loggedOut') {
     return (
-      <Alert variant="success">
+      <Alert variant="success" onDismiss={dismiss}>
         <p>You are logged out.</p>
       </Alert>
     )
@@ -160,24 +164,24 @@ function SessionMessage({ status }: { status: SessionStatus }) {
   return null
 }
 
-function LoginError({ error }: { error: unknown }) {
+function LoginError({ error, onDismiss }: { error: unknown; onDismiss: () => void }) {
   if (error instanceof ClockError) {
     return (
-      <Alert variant="error" title="Check your computer's clock">
+      <Alert variant="error" title="Check your computer's clock" onDismiss={onDismiss}>
         <p>Your login was accepted, but the date or time on this computer seems to be wrong.</p>
       </Alert>
     )
   }
   if (error instanceof ApiError && error.status === 401) {
     return (
-      <Alert variant="error">
+      <Alert variant="error" onDismiss={onDismiss}>
         <p>The email or password is incorrect.</p>
       </Alert>
     )
   }
   if (error instanceof ApiError && error.status === 429) {
     return (
-      <Alert variant="error" title="Too many login attempts">
+      <Alert variant="error" title="Too many login attempts" onDismiss={onDismiss}>
         <p>{describeWait(error.retryAfterSeconds)}</p>
       </Alert>
     )
@@ -192,6 +196,7 @@ function LoginError({ error }: { error: unknown }) {
       error={error}
       networkMessage="Check your connection, then try again."
       message="You could not be logged in. Try again in a moment."
+      onDismiss={onDismiss}
     />
   )
 }

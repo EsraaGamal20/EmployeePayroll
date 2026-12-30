@@ -273,7 +273,6 @@ a {
   background: var(--color-surface);
 }
 
-.employee-form > .alert,
 .form-note,
 .form-actions {
   grid-column: 1 / -1;
@@ -373,10 +372,6 @@ a {
   background: var(--color-surface);
 }
 
-.login-card > .alert {
-  margin-bottom: var(--space-4);
-}
-
 .login-form {
   display: grid;
   gap: var(--space-4);
@@ -440,6 +435,98 @@ a {
   color: var(--color-success);
 }
 
+/* Toasts */
+
+.toast-region {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 10;
+  display: grid;
+  gap: var(--space-3);
+  width: min(24rem, calc(100vw - 2 * var(--space-4)));
+  /* The page behind the gaps stays usable. */
+  pointer-events: none;
+}
+
+.toast {
+  --toast-accent: var(--color-success);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--toast-accent);
+  border-left-width: 5px;
+  border-radius: var(--radius);
+  background: var(--color-success-background);
+  color: var(--color-success);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 20%);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  animation: toast-in 0.25s ease-out;
+}
+
+.toast-error {
+  --toast-accent: var(--color-error);
+  background: var(--color-error-background);
+  color: var(--color-error);
+}
+
+.toast-warning {
+  --toast-accent: #d97706;
+  background: var(--color-warning-background);
+  color: var(--color-warning);
+}
+
+.toast-icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: var(--toast-accent);
+}
+
+.toast-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-content > * {
+  margin: 0;
+}
+
+.toast-close {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  /* Keeps the button easy to tap without making a toast of one line taller. */
+  margin: -0.375rem -0.375rem -0.375rem 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  background: rgb(0 0 0 / 8%);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
 .loading {
   display: flex;
   align-items: center;
@@ -490,10 +577,6 @@ a {
   color: inherit;
   box-shadow: 0 1rem 3rem rgb(0 0 0 / 30%);
   overflow-wrap: anywhere;
-}
-
-.dialog > .alert {
-  margin-top: var(--space-4);
 }
 
 .dialog::backdrop {
@@ -582,10 +665,6 @@ a {
 }
 
 /* Employee list */
-
-.page > .alert {
-  margin-bottom: var(--space-4);
-}
 
 .filters {
   display: grid;

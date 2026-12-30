@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { useNotification } from './useNotification.ts'
 
 interface Notice {
   text: string
@@ -21,10 +22,11 @@ interface NoticeControls {
 export function useNotice(): NoticeControls {
   const { pathname, search, state } = useLocation()
   const navigate = useNavigate()
-  const [notice, setNotice] = useState<Notice | undefined>(() => {
+  const [initialNotice] = useState<Notice | undefined>(() => {
     const text = readNotice(state)
     return text ? { text, variant: 'success' } : undefined
   })
+  const [notice, setNotice] = useNotification(initialNotice)
 
   // The browser keeps the state in its history, so without this the message would return on reload or Back.
   useEffect(() => {
