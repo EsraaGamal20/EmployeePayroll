@@ -2,7 +2,7 @@
 
 Prompts given to the AI assistant (Claude Code), in order and verbatim. One gap is marked in section 20.
 
-Everything inside a `text` block is an original prompt. The headings, and the note in section 20, were added later. The assistant's answers are not included; [work-log.md](work-log.md) is a summary, written afterwards, of what the assistant produced and why.
+Everything inside a `text` block is an original prompt. The headings, and the note in section 20, were added later. The assistant's answers are not included; [work-log.md](work-log.md) is a summary, written afterwards, of what the assistant produced and why. The answers since Stage 6, Step 5 are in [transcript.md](transcript.md).
 
 ## 1. Role and project context
 
@@ -2204,4 +2204,460 @@ Provide:
 7. Confirmation that no commit, push, migration, or database modification was performed.
 
 **Stop after reporting. Do not commit. Wait for my review and explicit approval.**
+````
+
+## 39. Code quality review
+
+````text
+## Human Code Quality Review – Natural, Professional Developer Code
+
+Review the entire Employee Payroll project at the current baseline, `90747ed`, with the goal of making the code clean, natural, professional, and maintainable.
+
+I want the code to reflect thoughtful decisions by an experienced developer, not unnecessary complexity or over-engineered patterns.
+
+### Review these areas
+
+1. **Architecture**
+   - Check whether every layer, interface, abstraction, and class has a real purpose.
+   - Identify unnecessary indirection or abstractions that do not add meaningful value.
+   - Keep Clean Architecture boundaries intact.
+   - Do not introduce design patterns just for the sake of using them.
+
+2. **Backend – C# / ASP.NET Core**
+   - Review naming, method size, responsibilities, and readability.
+   - Prefer straightforward implementations over unnecessarily generic or defensive code.
+   - Check whether exception handling and validation are placed at the correct layer.
+   - Review LINQ and EF Core queries for clarity and efficiency.
+   - Keep async operations and CancellationToken usage appropriate.
+   - Check comments and XML documentation: retain useful explanations, remove redundant comments that simply repeat the code.
+
+3. **Frontend – React / TypeScript**
+   - Review component responsibilities and hooks.
+   - Identify unnecessarily complicated state management or effects.
+   - Review API client and error-handling consistency.
+   - Keep TypeScript strict and do not introduce `any`.
+   - Prefer readable components and straightforward logic over excessive abstractions.
+
+4. **Tests**
+   - Check whether test names clearly describe expected behavior.
+   - Remove duplication only when it genuinely improves maintainability.
+   - Keep meaningful edge-case and regression coverage.
+   - Do not weaken assertions or remove tests to simplify the code.
+
+5. **Consistency**
+   - Check naming and coding conventions across the entire solution.
+   - Review formatting and `.editorconfig` needs.
+   - Ensure comments and documentation explain decisions rather than narrating obvious code.
+
+### Important constraints
+
+- Do not change behavior or business rules during this review.
+- Do not rewrite working code just to make it look different.
+- Do not add abstractions or design patterns without a concrete benefit.
+- Do not remove security checks or validation.
+- Do not change database schema or migrations.
+- Do not delete or weaken existing tests.
+- Do not commit or push.
+- Preserve the existing AI usage documentation accurately.
+
+### Workflow
+
+First, produce a short report containing:
+- The most important code-quality issues.
+- Unnecessary complexity worth simplifying.
+- Areas that are already well-designed and should remain unchanged.
+- Suggested changes ranked by impact and risk.
+
+Wait for my approval before making any code-quality refactoring.
+
+This review should be practical and selective. The goal is better code that is easier to read, explain, test, and maintain — not a different architecture.
+````
+
+## 40. Final review commit and code cleanup
+
+````text
+Approved with the following workflow.
+
+## Phase 1 – Commit the seven pending files
+
+First, commit exactly the seven previously reviewed M1 and documentation files to `main`.
+
+- Review the staged diff.
+- Include `EmployeeConcurrencyTests.cs`.
+- Exclude all unrelated files.
+- Commit message: `Fix employee concurrency handling and complete submission docs`
+- Do not push.
+
+Verify the commit and clean working tree before proceeding.
+
+## Phase 2 – Code quality cleanup
+
+After Phase 1 succeeds, implement review items 1–7 in small, logically grouped changes.
+
+Important constraints:
+
+1. Preserve all existing behavior, API contracts, URL behavior, validation rules, security checks, and business rules.
+2. For `useEmployeeListParams`, preserve filter updates, URL synchronization, browser Back/Forward, request cancellation, and race-condition handling exactly.
+3. Keep the shared form-error hook small and focused. Do not introduce a generic form framework.
+4. Add `.editorconfig` and `.gitattributes` with sensible conventions. Fix existing whitespace issues without unrelated formatting churn.
+5. Consolidate integration-test helpers without removing or weakening any assertions.
+6. Refactor `AuthSettings.Load` without changing validation rules, error messages, or startup behavior.
+7. Move Swagger configuration only if the resulting structure is genuinely clearer.
+8. Apply the small cleanups only where they improve readability and avoid unnecessary changes.
+9. Keep the separate Create and Update request types as they are.
+10. Preserve all existing tests and add tests if a refactor introduces a meaningful new behavior boundary.
+
+### Verification
+
+After each logical group:
+- Run the relevant tests and checks.
+- Review the diff for accidental behavior changes.
+
+At the end, run the complete backend and frontend verification suite, including audits and formatting checks.
+
+### Stop conditions
+
+- Do not commit or push any Phase 2 changes.
+- Do not change database schema or migrations.
+- Do not weaken security or validation.
+- If preserving behavior requires a business-rule, API, security, or schema change, stop and ask for approval.
+- If a refactor becomes larger or riskier than expected, leave it unchanged and explain why.
+
+### Final report
+
+Provide:
+- Files changed and reasons.
+- Summary of each refactor.
+- Full verification results.
+- Remaining issues.
+- `git diff --stat`.
+- `git status --short --branch`.
+- Confirmation that Phase 1 was committed and Phase 2 remains uncommitted.
+
+Stop and wait for my review.
+````
+
+## 41. HTTPS in development
+
+````text
+# Task: Configure the Employee Payroll application to run entirely over HTTPS
+
+Please inspect the current repository and implement HTTPS for both the ASP.NET Core backend and React/Vite frontend.
+
+## Target URLs
+
+- Frontend: `https://localhost:5173`
+- Backend API: `https://localhost:7085`
+- Swagger: `https://localhost:7085/swagger`
+
+## 1. Backend – ASP.NET Core
+
+- Configure the HTTP launch profile to use HTTPS on port `7085`.
+- Ensure the API listens on the expected HTTPS URL.
+- Keep Swagger available at `/swagger` in Development.
+- Ensure JWT authentication continues to work over HTTPS.
+- Preserve the existing production HTTPS enforcement and trusted-proxy security checks.
+- Do not weaken or bypass any authentication or security validation.
+- Use the ASP.NET Core development certificate. Do not commit certificates or private keys.
+
+## 2. Frontend – React and Vite
+
+- Configure Vite to serve the frontend over HTTPS on port `5173`.
+- Use a locally trusted development certificate.
+- Keep `strictPort` enabled.
+- Update the API base URL to `https://localhost:7085`.
+- Ensure all frontend API requests use HTTPS.
+- Do not introduce HTTP fallbacks.
+
+## 3. CORS
+
+- Update the backend Development CORS configuration to allow exactly:
+  `https://localhost:5173`
+- Remove the old HTTP development origin if no longer needed.
+- Do not use wildcard origins.
+- Preserve existing CORS security behavior.
+
+## 4. Development certificates
+
+- Inspect the existing certificate setup before changing anything.
+- Prefer the standard ASP.NET Core development certificate for the backend.
+- For Vite, use a trusted local certificate compatible with the current Windows development environment.
+- Do not commit certificates, private keys, passwords, or generated secrets.
+- Document certificate setup and renewal instructions in README.
+- If a certificate tool or dependency is required, explain why before adding it.
+
+## 5. Authentication and API configuration
+
+- Preserve JWT configuration and User Secrets behavior.
+- Do not create default admin credentials or hardcode signing keys.
+- Ensure the login request is sent to the HTTPS API.
+- Verify that the JWT Authorization header works for protected endpoints.
+- Preserve the existing token storage and session behavior.
+- Do not change authentication rules, token lifetime, or password hashing.
+
+## 6. Verification
+
+Run and report:
+
+- Backend build.
+- Backend unit tests.
+- Backend integration tests.
+- Frontend lint.
+````
+
+## 42. Future months on the payslip page
+
+````text
+In the Payslip page, update the date calendar so that all future dates are disabled.
+
+Requirements:
+- Users can select today or any past date.
+- All dates after today must be disabled in the calendar and cannot be selected.
+- Calculate today's date dynamically; do not hardcode it.
+- Preserve the existing date format, UI styling, and payslip behavior.
+- Handle date comparisons correctly without timezone-related off-by-one errors.
+- Add or update tests to verify that today and past dates are selectable, while future dates are disabled.
+- Inspect the existing implementation first and make the smallest appropriate change.
+- Do not modify unrelated functionality.
+- Do not commit or push changes.
+
+After implementation, report the files changed and test results.
+````
+
+## 43. Department dropdown
+
+````text
+Update the Department field in the Employee Create/Edit forms.
+
+Requirements:
+- Replace the current Department input with a searchable dropdown (autocomplete/combobox).
+- Display matching department options as the user types, updating the results on every keystroke.
+- Match departments case-insensitively.
+- Allow selecting a department from the dropdown.
+- Do not allow submitting an arbitrary department value that is not in the available options.
+- Show a clear "No departments found" message when there are no matches.
+- Support keyboard navigation and selection (Arrow Up/Down, Enter, Escape) and accessible labels/ARIA attributes.
+- Preserve existing form styling, validation, and Create/Edit behavior.
+- Inspect the existing Department data and implementation first. Reuse the existing department source; do not invent a new list or add a backend endpoint unless necessary.
+- Add/update tests for filtering, selection, no results, and form submission validation.
+- Keep the change focused. Do not modify unrelated functionality.
+- Do not commit or push.
+
+Report the files changed and test results.
+````
+
+## 44. SQL Server connection and first-run seeding
+
+````text
+Review and implement proper SQL Server database connectivity and first-run employee seeding.
+
+Requirements:
+
+1. Real SQL Server connection
+- Ensure the application uses a real SQL Server database through Entity Framework Core.
+- Verify the connection string and database provider configuration.
+- Do not use InMemory or mocked databases when running the actual application.
+- Keep the connection string configurable through the existing configuration/User Secrets approach.
+- Do not hardcode database credentials.
+
+2. Database initialization
+- On the first application startup, ensure the configured database exists and all pending EF Core migrations are applied.
+- Use the existing EF Core migrations. Do not use EnsureCreated or recreate the database.
+- Handle initialization failures clearly; do not silently fall back to an InMemory database.
+
+3. Default employee seeding
+- Insert the existing default/sample employees automatically when the database is first initialized and contains no employees.
+- Reuse the project's existing seed data if available.
+- Seed employees only when the Employees table is empty.
+- Make the seeding process safe to run on every application startup without creating duplicates.
+- Do not overwrite or delete existing employee records.
+- Ensure seeded data respects current validation rules and database constraints.
+
+4. Verification
+- Verify that the application connects to the configured SQL Server instance.
+- Verify that migrations are applied successfully.
+- Verify that the default employees appear in SQL Server after the first startup.
+- Restart the application and verify that no duplicate employees are inserted.
+- Add or update automated tests for the initialization and seeding behavior where practical.
+
+5. Constraints
+- Inspect the existing implementation before making changes.
+- Preserve existing employee and payroll functionality, authentication, and migrations.
+- Do not drop or recreate an existing database.
+- Do not delete existing data.
+- Do not introduce unnecessary packages or architecture changes.
+- Do not commit or push.
+
+At the end, report:
+- The SQL Server instance and database configuration source (without exposing secrets).
+- How database initialization and seeding work.
+- Which default employees are seeded.
+- The actual verification and test results.
+- Any manual setup required from me.
+````
+
+## 45. Logging of cancelled requests
+
+````text
+Review and improve logging for expected HTTP request cancellations.
+
+Context:
+When opening the Employee List after login in Development, the browser shows:
+- First GET /api/employees?page=1&pageSize=10 request: canceled after 3ms.
+- Second identical request: 200 OK after 3.25 seconds.
+
+The first cancellation appears to be expected React StrictMode / effect cleanup behavior.
+
+Requirements:
+1. Inspect the global exception handling and logging pipeline.
+2. Handle OperationCanceledException caused by an already-canceled HttpContext.RequestAborted as an expected request cancellation.
+3. Do not log expected client-disconnected or aborted requests as application errors (Error/Critical).
+4. Preserve normal logging for genuine exceptions and unexpected cancellation scenarios.
+5. Do not swallow unrelated exceptions or validation errors.
+6. Do not remove CancellationToken support or AbortController.
+7. Do not change frontend request lifecycle or disable React StrictMode.
+8. Add or update tests to verify:
+   - Expected request cancellation does not produce an Error log.
+   - Genuine exceptions are still logged normally.
+   - Existing API error responses remain unchanged.
+9. Keep the change minimal and focused.
+
+Run backend build, unit tests, and integration tests.
+
+Do not commit or push.
+
+Report the exact logging behavior before and after the change, files modified, and test results.
+````
+
+## 46. Safety review of the cancellation handling
+
+````text
+Perform a focused safety review of the new SQL command cancellation handling.
+
+Pay special attention to CancelledCommand.cs.
+
+Verify that:
+1. The SQL exception is classified as cancellation only when there is strong evidence that it was caused by client request cancellation.
+2. A genuine SQL Server failure occurring at the same time as client disconnection is not silently downgraded to Debug based only on a generic SQL error message.
+3. SQL timeouts, deadlocks, connection failures, and other database errors remain Error logs.
+4. The exception handler preserves the existing behavior for unrelated exceptions.
+5. Tests cover ambiguous SQL exceptions and genuine database failures.
+
+If the current implementation cannot reliably distinguish a cancellation from a severe SQL failure, prefer logging the ambiguous case as Warning or Error rather than silently suppressing it.
+
+Do not modify unrelated code. Do not commit or push.
+
+Report your findings and any changes made.
+````
+
+## 47. Notifications that close after 10 seconds
+
+````text
+Update the application's global notification behavior.
+
+Requirements:
+
+1. Apply the behavior to ALL success and error notifications across the application, not just Employee Create/Edit.
+2. Display notifications as clear, visible alerts.
+3. Keep every notification visible for 10 seconds, then automatically dismiss it.
+4. Start the 10-second timer when each notification appears.
+5. If a notification is replaced or dismissed manually, clear its previous timer.
+6. Clean up all timers properly to prevent memory leaks.
+7. If multiple notifications appear, handle their timers independently without accidentally dismissing newer notifications.
+8. Preserve the existing notification messages, styling conventions, and error handling behavior.
+9. Make notifications accessible using appropriate ARIA roles and live announcements.
+10. Do not change API responses, business logic, or validation behavior.
+11. Reuse the existing notification system. Do not add a notification library unless absolutely necessary.
+
+Add or update tests covering:
+- Success notification visibility and dismissal after 10 seconds.
+- Error notification visibility and dismissal after 10 seconds.
+- Multiple notifications with independent timers.
+- Manual dismissal and timer cleanup.
+- No premature dismissal of newer notifications.
+
+Run frontend tests, lint, type checking, and production build.
+
+Do not commit or push.
+
+Report the files changed and test results.
+````
+
+## 48. Toast notifications
+
+````text
+The current success/error notifications still look like ordinary inline div elements inside the page.
+
+I want actual visual toast alerts, not inline messages.
+
+Please update the notification UI to behave and look like professional toast notifications.
+
+Requirements:
+- Display notifications as floating toast alerts, preferably in the top-right corner of the application.
+- They must appear above the page content, not occupy space in the page layout.
+- Use a clear visual distinction:
+  - Success: green styling and success icon.
+  - Error: red styling and error icon.
+  - Warning: yellow/orange styling and warning icon.
+- Include the notification message and a visible × close button.
+- Keep the existing 10-second auto-dismiss behavior.
+- Add a subtle entrance and exit animation.
+- Support multiple notifications without overlapping.
+- Keep the existing accessibility behavior and appropriate ARIA roles.
+- Make sure notifications appear consistently across all application pages.
+- Preserve existing notification messages and business logic.
+- Reuse the existing notification system; do not add a library unnecessarily.
+- Do not replace persistent inline validation errors or page-loading errors with toast notifications.
+
+Inspect the current Alert and notification components first, then implement the smallest appropriate UI change.
+
+Add/update tests for positioning, notification types, dismissal, and accessibility.
+
+Run frontend tests, lint, type checking, and production build.
+
+Do not commit or push.
+````
+
+## 49. Final fixes, transcript and commit plan
+
+````text
+Fix only these, then stop. Do not commit.
+
+1. Department in the Create/Edit form: accept any non-empty text up to 100
+   characters, like the API. Keep existing departments as suggestions only.
+   A failed or empty department list must not block saving. Add tests for a
+   new department and for an empty database. Update the README assumption.
+2. global.json: set the version to 10.0.100, keep rollForward latestFeature,
+   and update the README prerequisite.
+3. README: correct the claim that the API references Infrastructure only for
+   registration, or remove that dependency from ApiExceptionHandler.
+   Tell me which you recommend first.
+4. ai-usage: add the prompts after section 41 verbatim, and export the
+   available session transcript. Check it for secrets. Do not reconstruct
+   missing prompts.
+5. Run all backend and frontend tests, then propose how to split the
+   uncommitted work into meaningful commits.
+````
+
+## 50. Approval of the commit plan
+
+````text
+Approved, with these changes. Do not push.
+
+1. README: use your text, but replace the last sentence with
+   "No controller depends on Infrastructure."
+2. Before commit 9, complete work-log.md for everything after the HTTPS step:
+   what was AI-generated, decisions, verification and the gaps. Use only what
+   the session record supports.
+3. In transcript.md, replace my Windows user name in paths with <user>, and
+   state at the top that this was done. Check for personal email addresses too.
+4. Before splitting, save the complete final state, including untracked files,
+   on a local backup branch. Then create the nine commits on main.
+5. Each commit must build and pass the unit and frontend tests. Run the
+   integration tests on the last commit. If two commits cannot be separated
+   cleanly, merge them and tell me instead of forcing it.
+6. At the end, show that main and the backup branch have identical files, that
+   git status is clean, and git log --stat for the new commits.
+
+Then stop. Do not delete the backup branch.
 ````

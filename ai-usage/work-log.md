@@ -6,7 +6,7 @@ What the AI assistant produced at each stage, and the decisions behind it. The p
 
 **Assistant:** Claude Code, used as a VS Code extension, with the Claude Opus 5.6 model.
 
-**How far this can be checked:** the session record that still exists starts on 2026-12-29 with Stage 6, Step 5. The table describes that session, including the final review and its fixes. No session record was available for Stages 1 to 5 and Stage 6, Steps 1 to 4, so whether anything else was used there is **not known**. For those stages, this log only names Claude Code and the model.
+**How far this can be checked:** the session record that still exists starts on 2026-12-29 with Stage 6, Step 5. The table describes that session, including the final review, its fixes, the code cleanup and everything after it. No session record was available for Stages 1 to 5 and Stage 6, Steps 1 to 4, so whether anything else was used there is **not known**. For those stages, this log only names Claude Code and the model.
 
 | Kind | Used in the recorded session |
 |---|---|
@@ -314,10 +314,215 @@ Not tested: Firefox, Safari, Chrome, a real phone, a screen reader and a hosted 
 
 **Found by testing:** when two edits overlap, only the fields each one changed are saved, so the result can combine both. The README said that the last save wins, and is now more precise. The behavior itself did not change.
 
-**Verification (2026-12-30, not committed at the time of writing)**
+**Verification (2026-12-30, commit `8cc1014`)**
 
 - Three of the five new tests failed with a 500 before the fix. All five pass now.
 - 169 unit, 196 integration and 350 frontend tests passed, with lint, type check and builds. No earlier test was changed.
 - NuGet's and npm's audits found no vulnerable packages.
 - `dotnet format` still reports 12 whitespace problems in two older test files. They were left alone.
 - The pages were not checked in a browser again, because the frontend did not change.
+
+## Code cleanup
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer asked for a review of the code's readability, with a report before any change. The assistant suggested seven cleanups, and the developer approved them on the condition that nothing changes in behavior. As before, the reviewer was the assistant that wrote most of the code.
+
+**AI-generated:** all changes in this stage.
+
+**Changed**
+
+- Frontend: the list's address handling and the forms' error handling each moved into a small hook.
+- Backend: the startup check of the login settings is split into steps, and the OpenAPI setup has its own file. Repeated values, such as the longest allowed email, are defined once.
+- Integration tests: one shared check for error responses and one shared log recorder replace several copies.
+- Repository: `.editorconfig` and `.gitattributes` were added, and the 12 whitespace problems were fixed.
+
+**Left alone:** the create and update requests stay separate types, although they have the same fields.
+
+**How unchanged behavior was checked:** the OpenAPI document, the startup result for 10,206 combinations of login settings, and the login error responses were recorded before and after. They are identical.
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- 169 unit, 196 integration and 353 frontend tests passed, with lint, type check and builds. No test was removed.
+- Three frontend tests are new. Removing each safeguard of the list's address handling on purpose showed that three of the seven were not tested before.
+- `dotnet format` reports no problems.
+- NuGet's and npm's audits found no vulnerable packages.
+- The pages were not checked in a browser again.
+
+## HTTPS in development
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer specified the addresses and the security conditions. The assistant checked the existing certificate first and then made the changes.
+
+**AI-generated:** all changes in this stage.
+
+**Changed:** the API runs on `https://localhost:7085` and the frontend on `https://localhost:5173`, and CORS in Development allows only that frontend address. The production HTTPS checks and the login code were not touched.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| The frontend uses the ASP.NET Core development certificate | One certificate to trust and renew, and no extra tool or package. |
+| Export it at every start and delete the export at once | The exported private key is not encrypted. This also means that no old copy can remain after a renewal. |
+| Keep a single launch profile | The `http` and IIS Express profiles both offered an HTTP address. |
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- 169 unit, 196 integration and 353 frontend tests passed, with lint, type check and builds.
+- Headless Chrome and Edge, with normal certificate checks, logged in, loaded the employee list, reloaded it and opened Swagger. They sent no HTTP request. This used a temporary database and account.
+- Neither port answers plain HTTP, and CORS refused `http://localhost:5173` and another port.
+
+## Future months on the payslip page
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer asked for future dates to be disabled in the payslip calendar.
+
+**AI-generated:** all changes in this stage.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Apply the rule to months, not days | Payslips are monthly, so the calendar has no days to choose. |
+| Check a typed month as well | Browsers let the user type a later month than the calendar offers. |
+| Keep a future month that is in the address | The developer had asked for that earlier. The API's message explains it. |
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- 359 frontend tests passed, with lint, type check and build. The payslip and date tests also passed in the time zones of Los Angeles and Auckland.
+- One older test expected that a future month can be chosen. It was replaced, because the new rule says the opposite.
+
+**Gaps:** the calendar was not opened in a real browser. The backend tests were not run, because no backend code changed.
+
+## Department field with suggestions
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer asked for a searchable dropdown. The first version accepted only departments that an employee already had. The assistant reported that no new department could be entered, and that the first employee of an empty database could not be created. The developer then decided that the form accepts any text, like the API, and that the list only makes suggestions.
+
+**AI-generated:** all changes in this stage.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Read the departments from the existing employees | There is no separate list of departments, and this needs no change of the API. |
+| A failed, empty or slow list does not block saving | The list only makes suggestions. |
+| Send the department as typed, without outer spaces | The same rule as in the API. |
+
+**Mistake by the assistant:** the clean-up of its browser test stopped the API that the developer had running on port 7085. The test had also sent one failed login to that API. The assistant reported both. The development database still had its six employees.
+
+**Verification (2026-12-30 and 2026-12-31, not committed at the time of writing)**
+
+- First version: 378 frontend tests passed. Chrome was used with the real API and a temporary database.
+- Final version: tests cover a new department, an empty database, a failed list and a list that is still loading. The results of the full test run are under "Final fixes" below.
+
+**Gaps**
+
+- The final version was not checked in a browser again.
+- No screen reader was used.
+- The form reads all employees to build the list, 100 at a time. That is slow with many thousands.
+
+## Database startup
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer asked for a real SQL Server connection and sample employees on the first start. The assistant found that both already existed, checked them, and improved the messages and tests.
+
+**AI-generated:** all changes in this stage.
+
+**Changed:** if the database cannot be reached or prepared, the API stops with an error that names the server and database, but never the password. It also logs which database it uses and whether it added samples.
+
+**Decision:** the database is still prepared automatically only in Development. In production, this would put made-up people into a real payroll database.
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- 169 unit and 200 integration tests passed, four of them new. `dotnet format` reported no problems.
+- With a temporary database, the first start created it with six employees, and a restart added no duplicates. An unreachable server and a missing connection string both stopped the API with a clear error.
+
+**Gap:** the frontend tests were not run, because no frontend code changed.
+
+## Cancelled requests in the log
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer asked that requests cancelled by the client are no longer logged as errors, and then asked for a safety review of the solution. The reviewer was the assistant that wrote it.
+
+**AI-generated:** all changes in this stage.
+
+**Cause:** ASP.NET Core already handled most cancellations. If SQL Server is already running the command, however, its driver reports a `SqlException`, which was logged as an error.
+
+**Found by the review:** the first version could hide a real failure of SQL Server, because it also accepted the driver's general "severe error" without a sign of a cancellation. The assistant had mentioned this limit in its first report. The developer asked for the unclear case to be logged.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Treat an error as a cancellation only if the client has disconnected, the driver says "Operation cancelled by user." and it reports nothing else | Unclear cases are still logged as errors. |
+| Log the cancellation at Debug, with the whole exception | No details are lost. |
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- 169 unit and 214 integration tests passed, 14 of them new. `dotnet format` reported no problems.
+- Without the solution, three of the first eight tests fail. With the first version put back, the test of the unclear error fails.
+
+**Gaps**
+
+- If the driver reports only the cancellation, a second problem at the same moment stays invisible to the API.
+- The check depends on the driver's English text. If that changes, cancellations are logged as errors again.
+- The test of the unclear error changes a real exception, because SQL Server could not be made to report that error alone.
+
+## Notifications
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer first asked for notifications that close after 10 seconds, and then for toasts instead of messages inside the page.
+
+**AI-generated:** all changes in this stage.
+
+**Changed:** success, warning and error notifications float at the top right, close after 10 seconds and can be closed earlier. Validation messages and errors that take the place of missing content stay in the page.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| No library | One hook for the time and one component were enough. |
+| One place for all toasts, which moves into an open dialog | Toasts never overlap, and an open dialog blocks everything outside it. |
+| Return the keyboard focus after a toast is closed | Otherwise, keyboard users would lose their place. |
+
+**Found by testing:** moving a toast into a dialog played its entrance animation again. The first correction also removed the first animation. The browser check showed this, and the second correction has a test.
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- 400 frontend tests passed after the first request and 409 after the second, with lint, type check and build.
+- Chrome, with made-up API answers, showed the position, the closing after 10 seconds, two toasts at once, the dialog and a phone width. This covered the employee list and the delete dialog.
+
+**Gaps**
+
+- No screen reader was used.
+- A toast covers the "Log out" button and part of "Add employee" until it closes.
+- Ten seconds can be short for an error with a support reference.
+
+## Final fixes
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer listed the remaining corrections and approved the proposed split into commits.
+
+**AI-generated:** all changes in this stage, including this log.
+
+**Changed:** the department rule described above, a lower minimum .NET SDK (10.0.100), the README's description of how the API uses Infrastructure, the missing prompts, and [transcript.md](transcript.md).
+
+**Decision:** correct the README instead of removing the use of Infrastructure from the exception handler. The sentence was also wrong for other reasons, and the change would have touched code that had just been reviewed.
+
+**Verification (2026-12-31, before the commits were made)**
+
+- 169 unit, 214 integration and 407 frontend tests passed, with lint, type check, builds and `dotnet format`. The frontend has two tests fewer, because the tests of the old department rule were replaced.
+- The transcript was searched for keys, passwords, tokens, password hashes and private email addresses. None were found.
+
+**Gaps**
+
+- SDK 10.0.100 itself was not tested. The development machine has 10.0.405.
+- The transcript starts at Stage 6, Step 5 and is shortened.
