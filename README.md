@@ -102,13 +102,13 @@ tests/                      Backend unit and integration tests
 employee-payroll-client/    React frontend
 ai-usage/                   AI prompts and a log of AI-assisted work
 Directory.Build.props       Build settings shared by all .NET projects
-global.json                 Pins the .NET 10 SDK
+global.json                 Sets the lowest .NET 10 SDK version
 dotnet-tools.json           Pins the EF Core command-line tool
 ```
 
 ## Getting started
 
-Prerequisites: .NET SDK 10.0.405 or a later 10.0 SDK, SQL Server, and Node.js 24 (the version used in development).
+Prerequisites: .NET SDK 10.0.100 or a later 10.0 SDK, SQL Server, and Node.js 24 (the version used in development).
 
 ### Backend
 
