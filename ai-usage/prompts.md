@@ -2,6 +2,8 @@
 
 Prompts given to the AI assistant (Claude Code), in order and verbatim. One gap is marked in section 20.
 
+Everything inside a `text` block is an original prompt. The headings, and the note in section 20, were added later. The assistant's answers are not included; [work-log.md](work-log.md) is a summary, written afterwards, of what the assistant produced and why.
+
 ## 1. Role and project context
 
 ````text
@@ -1936,4 +1938,270 @@ Do not claim a browser workflow passed unless it was actually exercised.
 - Do NOT add unrelated features.
 - Stop after implementation and verification, then report changed files, test results, remaining limitations and Git status.
 - Wait for my approval before committing.
+````
+
+## 36. Frontend authentication checkpoint commit
+
+````text
+The Frontend Authentication stage is APPROVED for commit.
+
+Create a separate commit on `main`:
+
+`Add JWT authentication to React frontend`
+
+Before committing:
+1. Review the complete Git diff, including all new files.
+2. Confirm only Frontend Authentication, its tests and relevant documentation are included.
+3. Inspect the changed `EmployeeForm.test.tsx` assertion. Ensure it still verifies that no employee-specific actions appear for an unknown employee, while allowing the global Layout logout button.
+4. Confirm no backend, database, migration or unrelated changes are included.
+5. Confirm no real credentials or tokens are present in tracked files.
+6. Confirm the working tree changes match the reported 11 modified and 11 new files, or explain any difference.
+
+If everything is correct, commit the approved changes using the exact commit message:
+
+`Add JWT authentication to React frontend`
+
+Do NOT push.
+
+After committing, report:
+- Commit hash.
+- Files included.
+- Confirmation that all 350 frontend tests passed before commit.
+- Git status.
+- Latest five commits.
+- Confirmation that backend, database and migrations remain unchanged.
+
+Do not start any additional work. Stop and wait for approval.
+````
+
+## 37. Final review
+
+````text
+Perform a comprehensive READ-ONLY final review of the Employee Management and Payroll Assessment project.
+
+Latest approved commits:
+- `6344daa` Complete React frontend
+- `e49bfc5` Backend JWT authentication
+- `90747ed` Frontend JWT authentication
+
+### Critical restrictions
+- Do NOT modify any files.
+- Do NOT commit or push.
+- Do NOT change database data or schema.
+- Do NOT change User Secrets.
+- Do NOT install new packages.
+- Do NOT start implementation or fixes.
+- Preserve the clean Git working tree.
+
+### 1. Assessment requirements audit
+Read the original assessment PDF and compare every requirement against the implemented project.
+
+Create a table with:
+- Requirement.
+- Implementation location.
+- Status: Complete / Partial / Missing.
+- Evidence.
+- Any remaining gap.
+
+Cover employee CRUD, validation, search, filters, pagination, error handling, payroll calculations, configurable tax and insurance, payslip endpoint, tests, frontend, documentation and AI transparency.
+
+### 2. Backend architecture review
+Inspect:
+- Clean Architecture project boundaries.
+- Dependency direction.
+- SOLID principles.
+- Domain invariants.
+- Application services and repository abstractions.
+- EF Core configuration and database behavior.
+- API controllers and HTTP status codes.
+- Global error handling and ProblemDetails.
+- Cancellation tokens and async behavior.
+- Configuration and dependency injection.
+
+Identify unnecessary complexity, duplication, abstractions without value and any architectural violations.
+
+### 3. Payroll correctness review
+Inspect the actual calculation code and tests.
+
+Check:
+- Progressive tax bracket boundaries.
+- Zero and multiple tax brackets.
+- Social insurance percentage and cap.
+- Allowances and other deductions.
+- Rounding and decimal precision.
+- Negative net salary protection.
+- Inactive employees.
+- Hire date versus payroll month.
+- Historical payslip limitations.
+- Invalid or incomplete configuration.
+
+Check whether the formulas are mathematically correct and whether assumptions are documented.
+
+### 4. Authentication and security review
+Inspect both backend and frontend:
+- Password hashing and verification.
+- JWT validation and expiration.
+- Default authorization policy.
+- Public endpoints.
+- Rate limiting.
+- HTTPS and trusted proxy configuration.
+- Secret management.
+- Session storage and logout.
+- 401 handling.
+- Return URL safety.
+- CORS.
+- Logging and sensitive data exposure.
+- Production configuration.
+
+Report practical security risks without exaggerating theoretical ones.
+
+### 5. Frontend quality review
+Inspect:
+- React component structure.
+- API client and error handling.
+- Forms and validation consistency.
+- Search, filters and pagination.
+- Loading, empty and error states.
+- Payslip presentation.
+- Authentication flow.
+- Accessibility and responsive layout.
+- TypeScript strictness.
+- CSS quality and maintainability.
+
+### 6. Testing and verification
+Run the complete existing verification suite:
+- Backend build.
+- Backend unit tests.
+- Backend integration tests.
+- Frontend tests.
+- Frontend lint.
+- TypeScript type check.
+- Frontend production build.
+- Dependency vulnerability audit.
+
+Do not change tests to make them pass.
+
+### 7. Documentation and submission readiness
+Check:
+- README setup instructions.
+- SQL Server setup and migrations.
+- Authentication setup.
+- Environment variables and User Secrets.
+- Seed data.
+- AI prompts and work log.
+- Architecture explanation.
+- Assumptions and limitations.
+- Git history and meaningful commits.
+- Instructions for a reviewer starting from a clean checkout.
+
+### 8. Final report
+Provide:
+1. Executive assessment of submission readiness.
+2. Assessment requirement coverage table.
+3. Critical issues, if any.
+4. Medium-priority improvements.
+5. Minor improvements.
+6. Actual verification results.
+7. Remaining limitations and risks.
+8. Recommended prioritized action plan.
+
+Separate genuine blockers from optional enhancements.
+
+Do not make any changes. Keep Git clean and stop for my review and approval.
+````
+
+## 38. Final review fixes
+
+````text
+Proceed with the approved final-review actions: **README improvements, AI documentation completion, and the M1 concurrency bug fix with regression tests.**
+
+The current baseline is commit `90747ed` on `main`.
+
+## Strict scope and safety rules
+
+- Do not commit or push.
+- Do not change database schema or create migrations.
+- Do not delete, skip, weaken, or rewrite existing tests just to make them pass.
+- Do not change unrelated production code.
+- Do not invent missing historical AI prompts, tool usage, skills, agents, or MCP servers.
+- Preserve all existing functionality.
+- Inspect before editing, and explain the intended changes briefly before implementation.
+
+## 1. README improvements
+
+Update the README to include:
+
+- A clear **Next Steps / What I Would Improve With More Time** section.
+- Why `decimal` is used for monetary calculations instead of floating-point types.
+- The current authentication limitation: one administrator role/account, no employee/user role separation, and no SSO. Explicitly acknowledge that this does not fully satisfy the assessment's optional two-role/SSO authentication bonus.
+- Vitest and the frontend testing stack in the technology list.
+- Keep setup instructions accurate and do not claim Docker or CI support unless implemented.
+
+Keep the section concise and honest.
+
+## 2. AI documentation
+
+Review the existing `ai-usage/` files and update them to accurately record:
+
+- The latest frontend authentication implementation prompt, if its exact content is available in the conversation or repository.
+- The final review prompt, if its exact content is available.
+- The tools, skills, agents, and MCP servers actually used.
+- Whether any custom instructions or other AI configuration were used, if known.
+
+Important:
+- Do not reconstruct missing Stage 6 Steps 1–4 prompts and present them as original prompts.
+- Do not claim a tool, skill, agent, or MCP server was used without evidence.
+- Clearly distinguish exact recorded prompts from retrospective summaries.
+- Preserve the existing honest disclosure about missing historical prompts.
+- Keep the AI documentation consistent with the actual implementation and work log.
+
+## 3. M1: Concurrent employee operations
+
+First inspect `EmployeeRepository`, the EF Core entity configuration, and the existing integration tests.
+
+Reproduce and understand the reported issue:
+- Concurrent deletes of the same employee.
+- An employee being deleted while another request updates it.
+- Concurrent updates to the same employee, if relevant to the current implementation.
+
+Implement the smallest correct fix.
+
+Requirements:
+- Handle genuine EF Core concurrency failures explicitly.
+- Return an appropriate HTTP response, such as 404 when the employee no longer exists or 409 when an actual concurrent modification conflict is detected.
+- Do not convert unrelated database failures into 404 or 409.
+- Preserve the existing global Problem Details error format.
+- Do not add a concurrency token or database migration unless you first explain why it is necessary and ask for approval.
+- Add deterministic regression tests where possible. If a truly concurrent test is nondeterministic, explain the limitation and use an appropriate controlled test strategy.
+- Verify that ordinary CRUD operations and existing integration tests still behave correctly.
+
+## 4. Verification
+
+After the changes, run:
+
+- Backend build.
+- All backend unit tests.
+- All backend integration tests.
+- All frontend tests.
+- Frontend lint.
+- TypeScript type check.
+- Frontend production build.
+- NuGet and npm vulnerability audits.
+- `dotnet format` check, and report existing or remaining whitespace issues separately.
+
+Do not claim success for any check that was not actually executed.
+
+## 5. Final report
+
+Provide:
+
+1. Files changed and a concise explanation of each change.
+2. Exact M1 root cause and the chosen fix.
+3. Regression tests added and what each proves.
+4. Full verification results.
+5. Any remaining limitations or unresolved issues.
+6. `git diff --stat` and `git status --short --branch`.
+7. Confirmation that no commit, push, migration, or database modification was performed.
+
+**Stop after reporting. Do not commit. Wait for my review and explicit approval.**
 ````

@@ -48,6 +48,11 @@ public class EmployeeRepository(EmployeePayrollDbContext dbContext) : IEmployeeR
         {
             await dbContext.SaveChangesAsync(cancellationToken);
         }
+        // EF Core reports this if no row matched. Rows are matched only by ID, so the employee no longer exists.
+        catch (DbUpdateConcurrencyException exception) when (exception.Entries is [{ Entity: Employee employee }])
+        {
+            throw new NotFoundException($"Employee '{employee.Id}' was not found.", exception);
+        }
         catch (DbUpdateException exception) when (IsDuplicateEmail(exception))
         {
             throw new DuplicateEmailException(exception);

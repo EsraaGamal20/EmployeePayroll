@@ -8,8 +8,9 @@ Employee management and payroll calculation application, built as a technical as
 
 - **Backend:** ASP.NET Core Web API (.NET 10), C#, Entity Framework Core, FluentValidation
 - **Database:** SQL Server
-- **Frontend:** React, TypeScript (strict mode), Vite
-- **Tests:** xUnit
+- **Frontend:** React, React Router, TypeScript (strict mode), Vite, plain CSS
+- **Backend tests:** xUnit, and ASP.NET Core's `WebApplicationFactory` with a real SQL Server
+- **Frontend tests:** Vitest, React Testing Library and jsdom
 
 ## Architecture
 
@@ -47,6 +48,7 @@ Use cases are plain service methods. MediatR or CQRS would add indirection witho
 
 - `EmployeeRepository` implements the Application layer's `IEmployeeRepository`, so nothing outside Infrastructure depends on EF Core apart from its design-time package in the API project.
 - A **unique index** on the normalized email covers the case the service check cannot: two simultaneous requests with the same email. Infrastructure translates that database error into the same `DuplicateEmailException` the service throws.
+- If another request deletes an employee between loading and saving, the update or delete returns 404, as if it had arrived later.
 - Column lengths and salary precision come from constants on `Employee`, so the database and the validation rules cannot drift apart.
 - Repository behaviour was checked against a real SQL Server and not EF Core's in-memory provider, which does not enforce unique indexes. The integration tests do the same.
 
@@ -85,6 +87,7 @@ social insurance = min(base salary, cap) × rate
 net              = gross − income tax − social insurance − other deductions
 ```
 
+- **Money is `decimal`**, and `decimal(18,2)` in the database. `double` and `float` store binary fractions, so they cannot hold amounts such as 0.10 exactly, and small errors could add up or push a result to the wrong side of a rounding point. The frontend only displays the API's amounts and calculates nothing.
 - `PayslipCalculator` (Domain) is a pure function: the same amounts and rules always give the same payslip.
 - **Brackets** include their upper limit. With a limit of 5,000, a gross of exactly 5,000 is taxed entirely in that bracket, and only the amount above it gets the next rate.
 - **Rounding** is to two decimals, with midpoints away from zero (0.125 becomes 0.13). Total tax and total insurance are each rounded once, not per bracket. Net is calculated from the rounded values, so the payslip always adds up.
@@ -374,7 +377,7 @@ The assessment does not specify these points:
 
 ## Known limitations
 
-- There is one admin account and no roles. The password can only be changed in the configuration.
+- There is one admin account, with no separate roles for HR and employees and no single sign-on (SSO). The assessment's optional authentication task asks for SSO or at least two roles, so **this only partly fulfils it**. Access is enforced by the API, not only in the frontend. The password can only be changed in the configuration.
 - Tokens cannot be revoked one by one. A stolen token works until it expires, at most 60 minutes.
 - `sessionStorage` can be read by any script running in the page, so a cross-site scripting bug or a malicious package or browser extension could steal the token. The frontend does not insert HTML itself, but no Content Security Policy is configured. Set one where the frontend is hosted.
 - If the session ends while a form is open, the text typed into it is lost.
@@ -384,7 +387,19 @@ The assessment does not specify these points:
 - Behind several proxies in a row, only the last one is taken into account, so all clients can appear to have the address of the proxy before it.
 - Hosting in IIS has not been tested. The HTTPS startup check only recognizes Kestrel addresses and trusted proxies.
 - Swagger shows required request fields as nullable, because the API accepts a missing value in order to report it clearly. The field descriptions state the rules.
-- If two people edit the same employee at once, the last save wins.
+- If two people edit the same employee at once, neither is warned. The last save wins for each field it changed, so the result can combine both edits.
 - Payslips are not stored, and salaries, statuses and rates have no history. A payslip for a past month uses today's values, so it can change.
 - Case-insensitive search relies on the database's default collation being case-insensitive.
 - The frontend accepts salaries up to 9,999,999,999,999.99. JavaScript numbers cannot hold larger amounts exactly to the cent. The API and database accept up to 9,999,999,999,999,999.99.
+
+## Next steps
+
+What I would improve with more time, most useful first:
+
+1. **Docker Compose** for the database, API and frontend, so that one command starts everything. There is none yet.
+2. **A CI pipeline** that builds, lints and runs all tests on every push. There is none yet.
+3. **Two roles:** HR manages everything, and employees see only their own payslip. This needs user accounts linked to employees. SSO through OpenID Connect would be the alternative.
+4. **A version number on each employee**, so that a second editor is warned instead of silently overwriting the first. This needs a database migration.
+5. **Stored payslips**, with the salary and rates that applied in that month, so that past payslips never change.
+6. **Separate calculation rules for each deduction type** once there are several, so that a new one does not touch the existing calculation.
+7. **Smaller items:** structured JSON logs, a department list to choose from, and a Content Security Policy where the frontend is hosted.

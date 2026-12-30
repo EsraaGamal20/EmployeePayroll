@@ -2,6 +2,23 @@
 
 What the AI assistant produced at each stage, and the decisions behind it. The prompts are in [prompts.md](prompts.md).
 
+## AI tools and configuration
+
+**Assistant:** Claude Code, used as a VS Code extension, with the Claude Opus 5.6 model.
+
+**How far this can be checked:** the session record that still exists starts on 2026-12-29 with Stage 6, Step 5. The table describes that session, including the final review and its fixes. No session record was available for Stages 1 to 5 and Stage 6, Steps 1 to 4, so whether anything else was used there is **not known**. For those stages, this log only names Claude Code and the model.
+
+| Kind | Used in the recorded session |
+|---|---|
+| Built-in tools | Shell commands (Bash and PowerShell), reading files, searching for tools and stopping background tasks. Files were changed through shell commands. |
+| Skills | None. Some were available in Claude Code, but none was called. |
+| Subagents | None. |
+| MCP servers | None. Some were connected to the developer's account, but none was called. |
+| Custom commands or prompt files | None. |
+| Custom instructions | No `CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md` or `.cursorrules` exists in the repository or its history. The developer gave all instructions in the prompts. |
+
+For the browser checks, the assistant wrote temporary scripts that controlled headless Edge or Chrome. They are not in the repository.
+
 ## Stage 1: Solution setup
 
 **Tool:** Claude Code (Claude Opus 5.6)
@@ -268,7 +285,7 @@ Not tested: a real reverse proxy such as nginx, IIS, and a publicly trusted cert
 
 **Change to an earlier test:** one test expected no button anywhere for an unknown employee. The header now has a "Log out" button, so the test looks only in the page's main content. No test was removed.
 
-**Verification (2026-12-30, not committed at the time of writing)**
+**Verification at the time (2026-12-30, commit `90747ed`)**
 
 - 350 frontend tests passed: the 266 earlier ones and 84 new ones. Lint, type check and production build passed.
 - The development server was used in headless Edge with the real API, a temporary database and temporary credentials. Checked: login, wrong password, login limit, refresh, return address, creating, editing and deleting an employee, payslip, logout in two tabs, expiration of a one-minute token, and a 401 after the signing key changed.
@@ -276,3 +293,31 @@ Not tested: a real reverse proxy such as nginx, IIS, and a publicly trusted cert
 - The backend did not change, so its test suites were not run again.
 
 Not tested: Firefox, Safari, Chrome, a real phone, a screen reader and a hosted production build.
+
+## Final review and fixes
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer asked for a read-only review of the whole project against the assessment brief. The assistant tested in a temporary copy and reported its findings. The developer approved three of them for this stage: README additions, these AI records, and one bug fix. The reviewer was the same assistant that wrote most of the code, so this was not an independent review.
+
+**AI-generated:** the fix, its tests and the documentation changes.
+
+**Bug found:** if an employee was deleted while another request was updating or deleting the same one, the API returned 500. The update and delete statements find the row by ID only, so EF Core reports a concurrency error exactly when the row is gone, and nothing handled that error. The repository now reports it as "not found", which gives a 404.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Return 404 and not 409 | Without a version number on the row, this error can only mean that the employee no longer exists. |
+| Do not add a version number | Warning about overlapping edits is a new feature and needs a database migration. It is listed in the README's next steps. |
+| Make the other change from inside the save | The tests hit the overlap every time and do not depend on timing. One more test sends real parallel requests. |
+
+**Found by testing:** when two edits overlap, only the fields each one changed are saved, so the result can combine both. The README said that the last save wins, and is now more precise. The behavior itself did not change.
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- Three of the five new tests failed with a 500 before the fix. All five pass now.
+- 169 unit, 196 integration and 350 frontend tests passed, with lint, type check and builds. No earlier test was changed.
+- NuGet's and npm's audits found no vulnerable packages.
+- `dotnet format` still reports 12 whitespace problems in two older test files. They were left alone.
+- The pages were not checked in a browser again, because the frontend did not change.
