@@ -1,5 +1,16 @@
 // These types mirror the API's JSON. A field is optional only if the API can leave it out.
 
+export interface LoginRequest {
+  email: string
+  password: string
+}
+
+export interface LoginResponse {
+  accessToken: string
+  /** When the token stops working, as an ISO date and time. */
+  expiresAt: string
+}
+
 export type EmployeeStatus = 'Active' | 'Inactive'
 
 /** Body for creating an employee, and for replacing all of an employee's details. */

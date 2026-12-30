@@ -2,7 +2,7 @@
 
 Employee management and payroll calculation application, built as a technical assessment.
 
-> **Status:** Employee management and payslips are available through the REST API and the React frontend. The API now requires a login, which the frontend does not support yet, so its requests are refused with 401.
+> **Status:** Employee management and payslips are available through the REST API and the React frontend, for one admin who logs in.
 
 ## Technology
 
@@ -67,6 +67,14 @@ Use cases are plain service methods. MediatR or CQRS would add indirection witho
 - A wrong email and a wrong password get the same 401 and take the same time. The reason a token was rejected is only logged on the server.
 - Login accepts five requests per minute from one IPv4 address or IPv6 /64 network, successful or not, then returns 429 with a `Retry-After` header. IPv6 is counted by network because one customer usually controls a whole /64.
 - Outside Development, only HTTPS requests are processed. See [HTTPS in production](#https-in-production).
+
+In the frontend:
+
+- Every page except `/login` needs a session. Without one, the login page opens before anything else is shown, and the requested page opens after login. Only addresses inside the app are accepted for that, so a prepared link cannot lead to another site.
+- The token and its expiration time are kept in `sessionStorage`: they survive a refresh, belong to one browser tab and are gone when it closes. A new tab needs its own login, but a tab the browser duplicates or restores may start with a copy. The token is never put in `localStorage`, cookies, addresses or logs.
+- The API client adds the token to every request except the login. If the API answers 401, the session ends and the login page opens.
+- When the token's time is over, the session ends within about a second, even if nothing is clicked. This is only a convenience: the API decides whether a token is valid. Nothing renews a token, so the admin logs in again after 60 minutes.
+- **Log out** removes the token and also logs out the app's other tabs in the same browser. The API keeps no list of tokens, so logging out does not cancel the token itself.
 
 ### Payroll
 
@@ -300,13 +308,28 @@ Browser apps can call the API only from the origins listed in `Cors:AllowedOrigi
 
 ### Frontend
 
+Start the API first, then in a second terminal:
+
 ```
 cd employee-payroll-client
 npm install
 npm run dev
 ```
 
-The development server prints its address, by default <http://localhost:5173>. Use `npm run build` for a production build and `npm run lint` to lint.
+Open <http://localhost:5173> and log in with the email and password you chose in [Authentication configuration](#authentication-configuration). There is no default account. If you forgot the password, run that script again.
+
+The port is fixed, because the API accepts browser calls only from this address. The API's address is set by `VITE_API_BASE_URL` in `employee-payroll-client/.env.development`.
+
+| Command | Purpose |
+|---|---|
+| `npm test` | Run the tests. They need neither the API nor a login. |
+| `npm run lint` | Lint. |
+| `npm run build` | Check the types and create a production build. |
+
+While developing:
+
+- Restarting the API does not end a session, unless the signing key changed. It does reset the login limit.
+- To see a session expire quickly, set `$env:Jwt__ExpirationMinutes = "1"` in the API's terminal before starting it.
 
 ## API
 
@@ -353,6 +376,10 @@ The assessment does not specify these points:
 
 - There is one admin account and no roles. The password can only be changed in the configuration.
 - Tokens cannot be revoked one by one. A stolen token works until it expires, at most 60 minutes.
+- `sessionStorage` can be read by any script running in the page, so a cross-site scripting bug or a malicious package or browser extension could steal the token. The frontend does not insert HTML itself, but no Content Security Policy is configured. Set one where the frontend is hosted.
+- If the session ends while a form is open, the text typed into it is lost.
+- The frontend compares the expiration time with the computer's clock. If that clock is wrong, a session can end too early, or only when the API refuses the token.
+- After too many login attempts, the frontend says to wait a minute instead of the exact time, because browsers hide the `Retry-After` header from another origin and the API's CORS settings do not expose it.
 - Login attempts are counted in memory by each running copy of the API, and a restart clears them. An attacker with many IPv4 addresses or IPv6 networks gets five attempts per minute from each, and people behind one shared address share its limit.
 - Behind several proxies in a row, only the last one is taken into account, so all clients can appear to have the address of the proxy before it.
 - Hosting in IIS has not been tested. The HTTPS startup check only recognizes Kestrel addresses and trusted proxies.

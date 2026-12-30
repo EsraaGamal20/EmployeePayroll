@@ -132,6 +132,23 @@ a {
   font-weight: 600;
 }
 
+.logout-button {
+  min-height: 2.5rem;
+  /* Keeps a distance from the header's edge if the button wraps on a narrow screen. */
+  margin: var(--space-1) 0 var(--space-1) auto;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid #9fb3c8;
+  border-radius: var(--radius);
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  background: rgb(255 255 255 / 15%);
+}
+
 .page {
   padding-top: var(--space-6);
   padding-bottom: var(--space-6);
@@ -274,6 +291,55 @@ a {
   align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-2);
+}
+
+/* Login */
+
+.login-page {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: clamp(var(--space-6), 12vh, 7rem) var(--space-4) var(--space-6);
+}
+
+.login-app-name {
+  margin: 0 0 var(--space-4);
+  color: var(--color-header);
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.login-card {
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.login-card > .alert {
+  margin-bottom: var(--space-4);
+}
+
+.login-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.password-input {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.password-input input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Keeps its height while empty, so the page does not jump. */
+.login-progress {
+  min-height: 1.5rem;
+  color: var(--color-text-muted);
+  text-align: center;
 }
 
 /* Messages */

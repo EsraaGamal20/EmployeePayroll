@@ -230,7 +230,7 @@ What the AI assistant produced at each stage, and the decisions behind it. The p
 
 **Changes to earlier tests:** the test API now uses HTTPS addresses, because HTTP is refused outside Development. No test was removed.
 
-**Current verification (2026-12-30, not committed)**
+**Verification at the time (2026-12-30, commit `e49bfc5`)**
 
 - 169 unit, 191 integration and 266 frontend tests passed, with lint, type check and builds.
 - NuGet's audit found no vulnerable packages in any project.
@@ -239,3 +239,40 @@ What the AI assistant produced at each stage, and the decisions behind it. The p
 - `dotnet ef` was run without secrets, including an update of a temporary database. The migrations did not change.
 
 Not tested: a real reverse proxy such as nginx, IIS, and a publicly trusted certificate.
+
+## Frontend authentication
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer specified the stage. The assistant first checked the committed API and presented a short plan with one mismatch, then implemented it.
+
+**AI-generated:** all code, tests and documentation in this stage.
+
+**Produced**
+
+- Login page, protected routes and a logout button.
+- A session module that keeps the token in `sessionStorage`, and one place in the API client that adds the token and handles 401.
+- Tests for the session, return addresses, API client, login page and protected routes.
+
+**Mismatch found, backend not changed:** the API's CORS settings do not expose `Retry-After`, so the browser hides it from the frontend. The page shows the exact wait if it can read the header, and otherwise says to wait a minute.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Check the return address after parsing it like a browser | Text checks miss forms such as `/\example.com` and `/.//example.com`, which lead to another site. |
+| End the session on 401 only if the refused token is still the current one | A late answer to an old request must not end a new login. |
+| Check the expiration every second instead of with one long timer | A long timer can be late after the computer was asleep. |
+| Tell other tabs about a logout, but never send them the token | Logging out should cover the whole browser, while each tab still needs its own login. |
+| Start every existing test with a fake session | The earlier tests check the pages behind the login. |
+
+**Change to an earlier test:** one test expected no button anywhere for an unknown employee. The header now has a "Log out" button, so the test looks only in the page's main content. No test was removed.
+
+**Verification (2026-12-30, not committed at the time of writing)**
+
+- 350 frontend tests passed: the 266 earlier ones and 84 new ones. Lint, type check and production build passed.
+- The development server was used in headless Edge with the real API, a temporary database and temporary credentials. Checked: login, wrong password, login limit, refresh, return address, creating, editing and deleting an employee, payslip, logout in two tabs, expiration of a one-minute token, and a 401 after the signing key changed.
+- No token or password appeared in the request addresses, the browser console or the API's log.
+- The backend did not change, so its test suites were not run again.
+
+Not tested: Firefox, Safari, Chrome, a real phone, a screen reader and a hosted production build.

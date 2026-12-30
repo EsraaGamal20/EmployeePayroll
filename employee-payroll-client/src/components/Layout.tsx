@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { logOut } from '../auth/session.ts'
 
 /** The header, navigation and content area around every page. */
 export function Layout() {
@@ -32,6 +33,10 @@ export function Layout() {
               Employees
             </NavLink>
           </nav>
+          {/* The login page opens by itself, see RequireAuth. */}
+          <button type="button" className="logout-button" onClick={logOut}>
+            Log out
+          </button>
         </div>
       </header>
       <main id="main" className="page" ref={mainRef} tabIndex={-1}>

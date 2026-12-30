@@ -1,3 +1,4 @@
+import { endSession, getAccessToken } from '../auth/session.ts'
 import { ApiError, isAbortError, toProblemDetails } from './errors.ts'
 
 type QueryParameters = Record<string, string | number | undefined>
@@ -6,19 +7,22 @@ interface RequestOptions {
   query?: QueryParameters
   body?: unknown
   signal?: AbortSignal
+  /** Sends no token, and leaves the session alone if the API answers 401. For the login itself. */
+  anonymous?: boolean
 }
 
 /**
  * The only place that calls `fetch`. A failed request throws an `ApiError`.
  * A cancelled one throws an `AbortError`, see `isAbortError`. Nothing is retried.
+ * Requests carry the user's token. If the API refuses it, the session ends, which opens the login page.
  */
 export const apiClient = {
   async get<T>(path: string, options: Pick<RequestOptions, 'query' | 'signal'> = {}): Promise<T> {
     return readJson<T>(await send('GET', path, options))
   },
 
-  async post<T>(path: string, body: unknown): Promise<T> {
-    return readJson<T>(await send('POST', path, { body }))
+  async post<T>(path: string, body: unknown, options: Pick<RequestOptions, 'anonymous'> = {}): Promise<T> {
+    return readJson<T>(await send('POST', path, { body, ...options }))
   },
 
   async put<T>(path: string, body: unknown): Promise<T> {
@@ -39,12 +43,17 @@ interface SuccessfulResponse {
 async function send(
   method: string,
   path: string,
-  { query, body, signal }: RequestOptions = {},
+  { query, body, signal, anonymous }: RequestOptions = {},
 ): Promise<SuccessfulResponse> {
   const url = buildUrl(path, query)
   const headers: Record<string, string> = { Accept: 'application/json, application/problem+json' }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
+  }
+
+  const token = anonymous ? undefined : getAccessToken()
+  if (token !== undefined) {
+    headers.Authorization = `Bearer ${token}`
   }
 
   let response: Response
@@ -63,14 +72,30 @@ async function send(
   }
 
   if (!response.ok) {
+    // A late answer to a request from an earlier session must not end the current one.
+    if (response.status === 401 && !anonymous && token === getAccessToken()) {
+      endSession()
+    }
+
     const problem = toProblemDetails(parseJson(text))
     throw new ApiError(
       problem?.detail ?? problem?.title ?? `The server returned an error (${response.status}).`,
-      { kind: 'http', status: response.status, problem },
+      {
+        kind: 'http',
+        status: response.status,
+        problem,
+        retryAfterSeconds: readRetryAfter(response.headers),
+      },
     )
   }
 
   return { status: response.status, text }
+}
+
+/** The header can also hold a date, but the API only sends seconds. */
+function readRetryAfter(headers: Headers): number | undefined {
+  const value = headers.get('Retry-After')
+  return value !== null && /^\d+$/.test(value) ? Number(value) : undefined
 }
 
 function buildUrl(path: string, query: QueryParameters = {}): string {

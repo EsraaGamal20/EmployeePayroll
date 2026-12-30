@@ -1,9 +1,17 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+import { saveSession } from '../auth/session.ts'
+import { TEST_SESSION } from './session.ts'
 
 // Testing Library only does this by itself when the test functions are global.
 afterEach(cleanup)
+
+// Every test starts logged in, because all pages except the login page need it.
+beforeEach(() => {
+  sessionStorage.clear()
+  saveSession(TEST_SESSION)
+})
 
 // jsdom does not implement these. Like a browser, the stand-ins focus the first button and return the focus on close.
 // Keeping the focus inside the dialog and the Escape key are the browser's work and are not tested here.

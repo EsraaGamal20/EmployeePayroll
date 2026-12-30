@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test } from 'vitest'
 import { deferred } from '../test/deferred.ts'
@@ -262,7 +262,7 @@ describe('edit', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Employee not found')
     expect(screen.getByRole('link', { name: 'Back to employees' })).toHaveAttribute('href', LIST)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('main')).queryByRole('button')).not.toBeInTheDocument()
   })
 
   test('an employee deleted in the meantime is explained, and the input stays', async () => {

@@ -1772,3 +1772,168 @@ Provide:
 
 Do NOT commit or push. Do NOT start frontend authentication. Stop and wait for my approval.
 ````
+
+## 34. Backend authentication checkpoint commit
+
+````text
+The Backend Authentication implementation and security fixes are APPROVED.
+
+Create a separate Git checkpoint on `main`.
+
+### 1. Final pre-commit inspection
+- Review the complete Git diff, including untracked files.
+- Confirm all changes belong to Backend Authentication, its security fixes, tests, and required documentation.
+- Ensure no secrets, real password hashes, signing keys, or credentials are included.
+- Confirm no database schema or migration changes.
+- Confirm all existing tests remain present.
+
+### 2. Temporary cleanup
+The previous cleanup command returned `True` for the temporary verification directory after attempting deletion.
+
+Inspect only this exact temporary verification directory and its contents.
+- If it still exists and is no longer in use, remove it.
+- Do not delete anything outside that directory.
+- Verify the final result with Test-Path.
+
+### 3. Old API process
+Stop only the old API process listening on port 5085, after identifying and verifying its process.
+Do not stop unrelated processes or databases.
+Confirm port 5085 is no longer listening.
+
+### 4. Commit
+Stage only the approved Backend Authentication changes and create this commit:
+
+`Add JWT authentication and secure API access`
+
+Do not include any frontend authentication changes.
+
+### 5. Final report
+Provide:
+- Commit hash.
+- Files included.
+- Test and build results from the completed stage.
+- Confirmation that no secrets or migrations were committed.
+- Confirmation that the temporary directory was removed.
+- Confirmation that port 5085 is no longer listening.
+- `git status --short --branch`.
+- Latest five commits.
+
+Do NOT push.
+Do NOT start frontend authentication.
+Stop and wait for approval.
+````
+
+## 35. Frontend authentication request
+
+````text
+Stage 2: Implement Frontend Authentication (React + TypeScript).
+
+The approved backend authentication checkpoint is committed:
+`e49bfc5a675d5ebac5505087dce3fc26ae1f9252`
+
+### Confirmed decisions
+- JWT Bearer authentication.
+- Admin login only; no registration.
+- Token lifetime: 60 minutes.
+- Store the access token in `sessionStorage`.
+- Keep all existing frontend and backend tests.
+- Do not change backend authentication behavior unless a real integration issue is found and explicitly reported first.
+- No database changes or migrations.
+
+### 1. Inspect the existing frontend and API contracts
+Before coding:
+- Review the existing API client, employee services, payslip services, routes, shared layout and error handling.
+- Inspect the actual backend login request and response DTOs.
+- Confirm the exact login endpoint and response field names.
+- Confirm how the backend returns 401 and validation errors.
+- Present a short implementation plan and identify any contract mismatches before making changes.
+
+### 2. Authentication session
+Implement a small, focused authentication module:
+- Store the JWT access token in `sessionStorage`.
+- Store expiration information if needed, but do not trust client-side expiration as a replacement for backend validation.
+- Restore the session after a page refresh within the same tab.
+- Do not persist the token in localStorage, cookies, URLs or logs.
+- Clear the session on logout.
+- Handle expired or invalid tokens consistently.
+
+### 3. Login page
+Create a clean, professional, responsive login page:
+- Email input.
+- Password input with show/hide option.
+- Submit button with loading state.
+- Clear validation and authentication error messages.
+- Prevent duplicate submissions.
+- Support keyboard navigation and accessible labels.
+- Do not expose whether the email or password was incorrect.
+- Do not hardcode credentials.
+
+### 4. API client integration
+Update the existing API client:
+- Attach `Authorization: Bearer <token>` to protected API requests.
+- Do not attach a token to the login request.
+- Handle 401 centrally by clearing the session and redirecting to login.
+- Avoid redirect loops.
+- Preserve existing API error handling and cancellation behavior.
+- Handle 429 login responses and show a useful message without losing the rate-limit information.
+
+### 5. Protected routes and navigation
+- Protect employee list, create, edit and payslip routes.
+- Redirect unauthenticated users to login.
+- Preserve the requested internal destination and return there after successful login.
+- Validate return URLs to prevent open redirects; allow only safe internal paths.
+- Add logout to the application layout.
+- Do not briefly render protected content before checking the session.
+- Keep `/health` and backend Swagger behavior unchanged.
+
+### 6. Session expiration
+- Respect the backend's `expiresAt` response.
+- When the token expires, clear the session and redirect to login.
+- Handle multiple tabs safely without persisting credentials across browser sessions.
+- Do not implement refresh tokens or automatic renewal.
+
+### 7. Tests
+Add or update frontend tests for:
+- Successful login.
+- Invalid credentials.
+- Rate limiting (429).
+- Token persistence across refresh in the same tab.
+- Logout.
+- Protected route redirection.
+- Safe return URL handling.
+- Authorization header attachment.
+- 401 handling and session clearing.
+- Expired sessions.
+- Existing employee and payslip workflows with authentication.
+
+Keep all existing tests. Do not weaken assertions to make tests pass.
+
+### 8. Documentation
+Update README and AI usage documentation:
+- Login configuration and startup sequence.
+- Admin login behavior.
+- Token storage and expiration.
+- Logout behavior.
+- Development workflow.
+- Security limitations.
+
+Correct the outdated work-log heading that says the previous verification was not committed, now that the Backend Authentication checkpoint exists.
+
+### 9. Verification
+Run:
+- Frontend tests.
+- Frontend lint.
+- TypeScript type check.
+- Production build.
+- Backend build and unit/integration tests if backend files were changed.
+- Real browser verification against the authenticated API, including login, refresh, navigation, logout, expired token and 401 behavior.
+
+Do not claim a browser workflow passed unless it was actually exercised.
+
+### Git restrictions
+- Do NOT commit or push.
+- Do NOT change backend code unless you first report a necessary contract issue and obtain approval.
+- Do NOT add unrelated features.
+- Stop after implementation and verification, then report changed files, test results, remaining limitations and Git status.
+- Wait for my approval before committing.
+````

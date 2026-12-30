@@ -11,6 +11,7 @@ interface ApiErrorOptions {
   kind: ApiErrorKind
   status?: number
   problem?: ProblemDetails
+  retryAfterSeconds?: number
   cause?: unknown
 }
 
@@ -21,13 +22,16 @@ export class ApiError extends Error {
   readonly status: number | undefined
   /** Undefined if the server did not send the API's error format. */
   readonly problem: ProblemDetails | undefined
+  /** How long to wait after a 429. Undefined if the browser hides the header, as it does if the API is on another origin. */
+  readonly retryAfterSeconds: number | undefined
 
-  constructor(message: string, { kind, status, problem, cause }: ApiErrorOptions) {
+  constructor(message: string, { kind, status, problem, retryAfterSeconds, cause }: ApiErrorOptions) {
     super(message, { cause })
     this.name = 'ApiError'
     this.kind = kind
     this.status = status
     this.problem = problem
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
