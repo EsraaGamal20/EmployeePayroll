@@ -6,6 +6,7 @@ namespace EmployeePayroll.API.Controllers;
 
 [ApiController]
 [Route("api/employees")]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, ProblemJson)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, ProblemJson)]
 public class EmployeesController(IEmployeeService employeeService) : ControllerBase
 {

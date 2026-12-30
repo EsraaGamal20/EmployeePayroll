@@ -132,12 +132,13 @@ public class ApiPipelineTests(ApiFactory factory)
 
         Assert.Equal(
             [
-                "DELETE /api/employees/{id}: 204 404 500",
-                "GET /api/employees/{employeeId}/payslip: 200 400 404 409 500",
-                "GET /api/employees/{id}: 200 404 500",
-                "GET /api/employees: 200 400 500",
-                "POST /api/employees: 201 400 409 500",
-                "PUT /api/employees/{id}: 200 400 404 409 500"
+                "DELETE /api/employees/{id}: 204 401 404 500",
+                "GET /api/employees/{employeeId}/payslip: 200 400 401 404 409 500",
+                "GET /api/employees/{id}: 200 401 404 500",
+                "GET /api/employees: 200 400 401 500",
+                "POST /api/auth/login: 200 400 401 429 500",
+                "POST /api/employees: 201 400 401 409 500",
+                "PUT /api/employees/{id}: 200 400 401 404 409 500"
             ],
             documented.Order(StringComparer.Ordinal));
     }

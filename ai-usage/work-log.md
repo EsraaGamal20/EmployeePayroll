@@ -144,3 +144,98 @@ What the AI assistant produced at each stage, and the decisions behind it. The p
 - A blank insurance cap was read as "no cap". Blank limits now stop startup.
 - 21 payroll unit tests failed on computers that use a decimal comma. They now parse numbers and dates independently of regional settings.
 - The README named only two of the six files involved in adding a deduction type.
+
+## Stage 6: React frontend
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The frontend was built in eight steps, each reviewed by the developer. This entry was written after the stage was committed, from the assistant's session record. The prompts for Steps 1 to 4 were not kept (see [prompts.md](prompts.md), section 20), so those steps are described only by their result.
+
+**AI-generated:** the frontend code and tests, and one README line about the largest salary the frontend accepts.
+
+**Produced**
+
+- The employee list with search, filters and paging, which are kept in the URL.
+- Create and Edit forms with validation, a delete confirmation, and the payslip page.
+- One API client that makes every request and turns failures into typed errors.
+- 266 frontend tests.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Use only React and React Router at runtime | The app is small enough not to need a data, form or component library. |
+| Keep a salary as text until it is validated | Converting it early could silently change what the user typed. |
+| Let the backend decide whether a payslip month is allowed | The developer asked that a valid future month is not replaced. The page only replaces a missing or malformed month. |
+
+**Found by testing:** a flaky test revealed a real defect. Changing two filters quickly could lose one of them. The developer asked for the root cause and then for two related cases to be fixed as well. The final browser check found layout, contrast and focus problems, which were also fixed.
+
+**Verification at the time (commit `6344daa`):** 266 frontend tests, 169 unit tests and 74 integration tests passed, with lint, type check and builds. The pages were checked in headless Edge and Chrome at five widths from 320 to 1280 pixels, against a fake API. Firefox, Safari, a real phone and a screen reader were not used.
+
+## Backend authentication
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The assistant proposed a plan without changing files. The developer confirmed the open decisions: one configured admin account, no database change, 60-minute tokens, and keeping all existing tests.
+
+**AI-generated:** all authentication code and tests, and the README changes.
+
+**Produced**
+
+- `POST /api/auth/login`, JWT checks on every other controller action, and a login limit of five requests per minute.
+- Startup checks for the login settings, and a `hash-password` command with a hidden prompt.
+- Bearer support in Swagger.
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Use only `PasswordHasher` from ASP.NET Core Identity | One account needs no user store, roles or tables. |
+| Require a token on all controllers and mark login as the exception | A new endpoint is protected even if someone forgets about it. |
+| Always run the slow password check | The response time does not reveal whether the email was right. |
+| Give a plain 401 and log the reason on the server | Callers do not learn why a token was rejected. |
+| Create the test key and hash in every run | No credentials for the running API are stored in the repository. |
+
+**Vulnerable package:** NuGet's audit stopped the first build. `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.16 brings in `Microsoft.Bcl.Cryptography` 10.0.2, which has a known high-severity vulnerability (CVE-2026-128145). The project now references the patched 10.0.16 directly. The warning was not suppressed.
+
+**Found by testing:** the 429 response had no title, because ASP.NET Core has none for that status in controllers.
+
+**Verification at the time:** 169 unit, 133 integration and 266 frontend tests passed.
+
+## Backend authentication review and fixes
+
+**Tool:** Claude Code (Claude Opus 5.6)
+
+**Process:** The developer asked for a read-only review of the finished stage. The assistant tested in a temporary copy, checked that the repository was unchanged, and reported its findings. The developer approved the fixes and added requirements, such as support for a trusted reverse proxy.
+
+**Review results:** no way around the login was found, no vulnerable packages remained, and no password, hash, key or token appeared in the most detailed logs.
+
+| Finding | Severity | Fix |
+|---|---|---|
+| Production accepted logins over plain HTTP if it had no HTTPS address | Medium | Outside Development, the API does not start without an HTTPS address or a trusted proxy, and never processes an HTTP request. |
+| A signing key of 32 zero bytes was accepted | Medium | Keys with fewer than 16 different bytes are rejected. |
+| The login limit counted every IPv6 address separately | Low | IPv6 clients are counted by /64 network. |
+| The setup commands continued after an error and could capture build messages | Low | One script checks every step and saves all values together. |
+| An email with a display name, or a damaged password hash, passed the startup check | Low | Both checks are stricter. |
+| `dotnet ef` failed without the login secrets | Low | A design-time factory reads only the connection string. |
+
+**Decisions**
+
+| Decision | Reason |
+|---|---|
+| Refuse HTTP in the API as well as redirecting it | ASP.NET Core's redirection lets requests through when it does not know the HTTPS port. |
+| Trust only listed proxies, and reject the ASP.NET Core switch that trusts everyone | Otherwise any client could claim to use HTTPS. |
+| Do not claim that the key check proves randomness | It only catches obvious placeholders. |
+| Keep the startup checks and give `dotnet ef` its own factory | Migrations should not need production secrets, and the API should not start without them. |
+
+**Changes to earlier tests:** the test API now uses HTTPS addresses, because HTTP is refused outside Development. No test was removed.
+
+**Current verification (2026-12-30, not committed)**
+
+- 169 unit, 191 integration and 266 frontend tests passed, with lint, type check and builds.
+- NuGet's audit found no vulnerable packages in any project.
+- The API was run in Production settings over HTTP, HTTPS and as if behind a proxy. Only HTTPS logins and those through the trusted proxy were accepted.
+- The README setup script was run in Windows PowerShell 5.1 and PowerShell 7 with a separate User Secrets folder, including a wrong repeated password and a failed build.
+- `dotnet ef` was run without secrets, including an update of a temporary database. The migrations did not change.
+
+Not tested: a real reverse proxy such as nginx, IIS, and a publicly trusted certificate.

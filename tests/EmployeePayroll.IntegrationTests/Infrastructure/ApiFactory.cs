@@ -55,8 +55,18 @@ public class ApiFactory(IMessageSink messageSink) : WebApplicationFactory<Progra
     {
         // Outside Development, the API does not load the development connection string, migrate or seed.
         builder.UseEnvironment("Testing");
+
+        // Outside Development, the API only accepts HTTPS. The test server needs no certificate or port for it.
+        builder.UseSetting("urls", "https://localhost");
+        ClientOptions.BaseAddress = new Uri("https://localhost");
+
         builder.UseSetting("ConnectionStrings:EmployeePayroll", _database.ConnectionString);
         builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
+
+        foreach (var (key, value) in TestAuth.Settings)
+        {
+            builder.UseSetting(key, value);
+        }
 
         builder.UseSetting("Payroll:TaxBrackets:0:UpTo", "5000");
         builder.UseSetting("Payroll:TaxBrackets:0:Rate", "0");
@@ -67,6 +77,13 @@ public class ApiFactory(IMessageSink messageSink) : WebApplicationFactory<Progra
         builder.UseSetting("Payroll:Allowances:0:Amount", "1000");
         builder.UseSetting("Payroll:OtherDeductions:0:Name", "Health plan");
         builder.UseSetting("Payroll:OtherDeductions:0:Amount", "50");
+    }
+
+    /// <summary>Clients are logged in by default. For one that is not, use <see cref="TestAuth.LogOut"/>.</summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.UseToken(TestAuth.CreateToken());
     }
 
     private async Task MigrateAsync()

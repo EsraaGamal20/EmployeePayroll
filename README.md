@@ -2,7 +2,7 @@
 
 Employee management and payroll calculation application, built as a technical assessment.
 
-> **Status:** Stage 5. Employee management and payslips are available through the REST API. The UI is not implemented yet.
+> **Status:** Employee management and payslips are available through the REST API and the React frontend. The API now requires a login, which the frontend does not support yet, so its requests are refused with 401.
 
 ## Technology
 
@@ -57,6 +57,17 @@ Use cases are plain service methods. MediatR or CQRS would add indirection witho
 - Malformed JSON and validation errors return the same response, with camelCase field names. A problem with the body as a whole has an empty field name.
 - Unexpected errors return a generic 500 in every environment. The full exception is only logged on the server, and the response's `traceId` identifies the request.
 
+### Authentication
+
+- One admin account, set in configuration, logs in with `POST /api/auth/login` and gets a signed JWT that is valid for 60 minutes. There is no registration and no user table.
+- Every controller action needs the token unless it is marked `[AllowAnonymous]`, so a new endpoint is protected by default. Only login and `/health` are public. In Development, so are Swagger and its document.
+- Authentication is entirely in the API project (`Auth/`). The other layers do not know about it.
+- `PasswordHasher` from ASP.NET Core hashes the password (PBKDF2, HMAC-SHA512, 210,000 iterations, random salt). The rest of ASP.NET Core Identity is not used, because one account needs no user store or roles.
+- A token's signature, algorithm (HS256 only), issuer, audience and expiration are checked, with 30 seconds of tolerance for clock differences.
+- A wrong email and a wrong password get the same 401 and take the same time. The reason a token was rejected is only logged on the server.
+- Login accepts five requests per minute from one IPv4 address or IPv6 /64 network, successful or not, then returns 429 with a `Retry-After` header. IPv6 is counted by network because one customer usually controls a whole /64.
+- Outside Development, only HTTPS requests are processed. See [HTTPS in production](#https-in-production).
+
 ### Payroll
 
 ```
@@ -90,14 +101,16 @@ Prerequisites: .NET SDK 10.0.405 or a later 10.0 SDK, SQL Server, and Node.js 24
 
 ### Backend
 
-From the repository root:
+The API does not start until the admin account and signing key are set. Do that once first: see [Authentication configuration](#authentication-configuration).
+
+Then, from the repository root:
 
 ```
 dotnet build
 dotnet run --project src/EmployeePayroll.API --launch-profile http
 ```
 
-Swagger UI is available in Development at <http://localhost:5085/swagger>.
+Swagger UI is available in Development at <http://localhost:5085/swagger>. To call the protected endpoints there, run `POST /api/auth/login`, copy the `accessToken`, select **Authorize** and paste it.
 
 For HTTPS, use `--launch-profile https`. You may need to trust the development certificate first with `dotnet dev-certs https --trust`.
 
@@ -153,6 +166,110 @@ dotnet tool restore
 dotnet ef database update --project src/EmployeePayroll.Infrastructure --startup-project src/EmployeePayroll.API
 ```
 
+`dotnet ef` needs no login settings. It creates its database context with `DbContextFactory`, which reads only the connection string, so **never put production secrets on a computer just to run migrations**.
+
+By default the command uses the development database. For another one, set `ConnectionStrings__EmployeePayroll` first, as shown above. If `ASPNETCORE_ENVIRONMENT` is not `Development`, there is no default and the command stops without it. To avoid connecting to a production database from your computer, create a script and have it reviewed:
+
+```
+dotnet ef migrations script --idempotent --output migrate.sql --project src/EmployeePayroll.Infrastructure --startup-project src/EmployeePayroll.API
+```
+
+### Authentication configuration
+
+| Setting | Meaning | Where |
+|---|---|---|
+| `Admin:Email` | The admin's login email. | Secret |
+| `Admin:PasswordHash` | The hash made by the `hash-password` command, never the password itself. | Secret |
+| `Jwt:SigningKey` | At least 32 random bytes, as Base64. | Secret |
+| `Jwt:Issuer`, `Jwt:Audience` | Names written into each token and checked on every request. | `appsettings.json` |
+| `Jwt:ExpirationMinutes` | Token lifetime, from 1 to 60. | `appsettings.json` |
+
+The API does not start if a setting is missing or invalid. The error lists every problem without showing the values. There is no default account or key. **Never commit the three secrets.**
+
+**Development** uses .NET User Secrets, which are stored in your Windows user profile, outside the repository. Stop the API if it is running, because a running API locks the build. Then change the email in this script and run the whole script in PowerShell from the repository root:
+
+```powershell
+& {
+    $email = 'you@example.com'
+    $project = 'src/EmployeePayroll.API'
+
+    dotnet build $project --nologo --verbosity quiet
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'The build failed. Nothing was saved.'; return }
+
+    # Type the password twice at the hidden prompt (12 to 128 characters).
+    $hash = dotnet run --project $project --no-build --no-launch-profile -- hash-password
+    if ($LASTEXITCODE -ne 0 -or $hash -isnot [string] -or $hash -notmatch '^[A-Za-z0-9+/]{82}==$') {
+        Write-Warning 'No password hash was created. Nothing was saved.'; return
+    }
+
+    $key = New-Object byte[] 32
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $random.GetBytes($key) } finally { $random.Dispose() }
+    if (@($key | Select-Object -Unique).Count -lt 16) {
+        Write-Warning 'No signing key was created. Nothing was saved.'; return
+    }
+
+    # Sent as input and not as arguments, so the values are not visible in the list of running processes.
+    @{
+        'Admin:Email'        = $email
+        'Admin:PasswordHash' = $hash
+        'Jwt:SigningKey'     = [Convert]::ToBase64String($key)
+    } | ConvertTo-Json | dotnet user-secrets set --project $project | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Saving failed.'; return }
+
+    'Saved. Restart the API to use the new settings.'
+}
+```
+
+The script never shows the password, hash or key. All three settings are saved together, or none if an earlier step fails. User Secrets are not encrypted: they keep secrets out of Git, not from someone using your Windows account.
+
+**Changing the credentials.** The API reads these settings only when it starts, so restart it after any change.
+
+| To | Do this |
+|---|---|
+| Change everything | Run the script again. It replaces all three values. |
+| Change only the email or password | Delete the `'Jwt:SigningKey'` line from the script before running it. Tokens that were already issued stay valid until they expire. |
+| End all sessions, or replace a key that may have leaked | Change the signing key. Everyone has to log in again. |
+
+If a password may have leaked, change the signing key too, because changing the password alone does not end a session.
+
+**Production** uses environment variables, ideally filled from the host's secret store:
+
+```
+Admin__Email
+Admin__PasswordHash
+Jwt__SigningKey
+```
+
+Use a different password and key than in development. On a trusted computer, `dotnet run --project src/EmployeePayroll.API --no-launch-profile -- hash-password` shows a new hash to copy into the secret store. Generate the key there too, or with any cryptographically secure generator. The API rejects keys that repeat the same few bytes, such as all zeros, but it cannot tell whether a key is really random.
+
+### HTTPS in production
+
+Passwords and tokens must not travel unencrypted, so outside Development the API does not start unless its configuration provides HTTPS in one of two ways:
+
+1. **The API handles HTTPS itself.** Give it an HTTPS address and a certificate:
+
+   ```
+   ASPNETCORE_URLS=https://+:443
+   Kestrel__Certificates__Default__Path=<certificate file>
+   Kestrel__Certificates__Default__Password=<from the secret store>
+   ```
+
+   `ASPNETCORE_HTTPS_PORTS` and `Kestrel__Endpoints__<name>__Url` also work.
+
+2. **A reverse proxy handles HTTPS.** List the proxy's IP address, or its network such as `10.0.0.0/24`:
+
+   ```
+   ASPNETCORE_URLS=http://+:8080
+   ReverseProxy__TrustedProxies__0=10.0.0.5
+   ```
+
+   The proxy must set `X-Forwarded-Proto`, add the client's address to `X-Forwarded-For`, and keep the original `Host` header. Only the listed addresses are believed: anyone else sending these headers is treated as using plain HTTP. The connection between the proxy and the API is not encrypted, so it must be a private network.
+
+Every request that did not use HTTPS, including health checks, is redirected to HTTPS or refused, and never processed. A client that sends a password to an HTTP address has still exposed it on the way, so the best protection is to offer no HTTP address at all. HTTPS responses also carry an HSTS header, which makes browsers use HTTPS from then on.
+
+`ASPNETCORE_FORWARDEDHEADERS_ENABLED` is not allowed, because it trusts every client. Networks wider than /8 (IPv4) or /32 (IPv6) are rejected. Set `AllowedHosts` to the real host name.
+
 ### Payroll configuration
 
 The `Payroll` section in `src/EmployeePayroll.API/appsettings.Development.json` holds the tax brackets, insurance, allowances and other deductions. **The values are illustrative, not official tax or insurance rates.**
@@ -195,6 +312,7 @@ The development server prints its address, by default <http://localhost:5173>. U
 
 | Endpoint | Success | Errors |
 |---|---|---|
+| `POST /api/auth/login` | 200 with `accessToken` and `expiresAt` | 400, 401, 429 |
 | `GET /api/employees` | 200 | 400 |
 | `GET /api/employees/{id}` | 200 | 404 |
 | `POST /api/employees` | 201 with a `Location` header | 400, 409 |
@@ -203,11 +321,13 @@ The development server prints its address, by default <http://localhost:5173>. U
 | `GET /api/employees/{id}/payslip?month=2026-03` | 200 | 400, 404, 409 |
 | `GET /health` | 200 | 503 if the database is unreachable |
 
+The employee and payslip endpoints need the header `Authorization: Bearer <accessToken>` and return 401 without a valid token.
+
 The list accepts `search` (part of the name), `department` (exact), `status`, `page` and `pageSize`, for example `/api/employees?search=mona&status=Active&page=1&pageSize=10`.
 
 A payslip request returns 409 if the employee is inactive, was hired after that month, or has deductions larger than the gross salary.
 
-Swagger documents the employee and payslip endpoints. `/health` returns plain text and is not listed there.
+Swagger documents the login, employee and payslip endpoints. `/health` returns plain text and is not listed there.
 
 ## Assumptions
 
@@ -231,7 +351,11 @@ The assessment does not specify these points:
 
 ## Known limitations
 
-- The API has no authentication, so anyone who can reach it can read and change employee data.
+- There is one admin account and no roles. The password can only be changed in the configuration.
+- Tokens cannot be revoked one by one. A stolen token works until it expires, at most 60 minutes.
+- Login attempts are counted in memory by each running copy of the API, and a restart clears them. An attacker with many IPv4 addresses or IPv6 networks gets five attempts per minute from each, and people behind one shared address share its limit.
+- Behind several proxies in a row, only the last one is taken into account, so all clients can appear to have the address of the proxy before it.
+- Hosting in IIS has not been tested. The HTTPS startup check only recognizes Kestrel addresses and trusted proxies.
 - Swagger shows required request fields as nullable, because the API accepts a missing value in order to report it clearly. The field descriptions state the rules.
 - If two people edit the same employee at once, the last save wins.
 - Payslips are not stored, and salaries, statuses and rates have no history. A payslip for a past month uses today's values, so it can change.

@@ -1,6 +1,6 @@
 # Prompts
 
-Prompts given to the AI assistant (Claude Code), in order and verbatim.
+Prompts given to the AI assistant (Claude Code), in order and verbatim. One gap is marked in section 20.
 
 ## 1. Role and project context
 
@@ -887,4 +887,888 @@ After committing:
 4. Confirm that no unrelated files were committed.
 
 Do not start Stage 6. Do not modify any source files. Stop after reporting the commit results and wait for my approval.
+````
+
+## 20. Stage 6, Steps 1 to 4 (not recorded)
+
+The prompts for the start of Stage 6 (planning and Steps 1 to 4 of the React frontend) are missing. They were not saved here at the time, and the assistant could not recover them. They are left out and not reconstructed.
+
+## 21. Stage 6, Step 5: Create and Edit forms
+
+````text
+Step 4 is approved.
+
+Proceed with Stage 6, Step 5 ONLY: Employee Create and Edit forms with client-side validation.
+
+## 1. Create and Edit pages
+
+Implement:
+- `/employees/new`
+- `/employees/:id/edit`
+
+Use the existing employee API services.
+
+The form must contain:
+- Full name
+- Email
+- Job title
+- Department
+- Hire date
+- Base monthly salary
+- Status
+
+For Create:
+- Default status to `Active`.
+- Submit through the existing create service.
+
+For Edit:
+- Load the employee by ID.
+- Prefill every field accurately.
+- Submit all required fields through the existing update service.
+- Handle employee not found.
+
+## 2. Validation
+
+Match the backend rules exactly wherever possible:
+
+- FullName: required, maximum 100 characters.
+- Email: required, maximum 254 characters, exact backend regex:
+  `^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$`
+- JobTitle: required, maximum 100 characters.
+- Department: required, maximum 100 characters.
+- HireDate: required and not in the future.
+- BaseMonthlySalary: greater than zero, maximum two decimal places, and respect the approved frontend-safe maximum:
+  `9,999,999,999,999.99`
+- Status: Active or Inactive.
+
+Trim text fields consistently with backend behavior.
+
+Keep validation in a reusable pure function and test it independently.
+
+## 3. Error handling
+
+- 400: Display field-specific validation errors.
+- 409 on create/update: Display duplicate email beside the email field.
+- 404 on edit load/update: Show employee not found with a link back to the list.
+- 500: Show a friendly message and trace/reference ID.
+- Network error: Show a clear connection message and allow retry where appropriate.
+- Preserve user input after failed submission.
+- Do not display raw technical exception text.
+
+## 4. UX and accessibility
+
+- Reuse existing `FormField`, `Alert`, `Loading`, and `PageHeader`.
+- Disable submit while saving to prevent duplicate submissions.
+- Move focus to the first invalid field after failed validation.
+- Associate hints and errors with inputs.
+- Show clear saving/success states.
+- Provide Cancel navigation back to the employee list.
+- Keep the layout responsive.
+
+## 5. Important salary handling
+
+Before implementing, review how salary values are parsed and serialized.
+
+Do not silently round or alter user-entered values.
+Reject invalid precision and unsafe values before sending the request.
+Document the frontend limitation clearly.
+
+## 6. Tests
+
+Add tests for:
+- Every field validation rule and boundary.
+- Email regex compatibility.
+- Salary 0, positive values, two decimals, three decimals and maximum boundary.
+- Create form defaults and successful submission.
+- Edit form loading and prefilled values.
+- 400 field errors.
+- 409 duplicate email.
+- 404 employee not found.
+- Network and server errors.
+- Preserving input after failure.
+- Preventing double submission.
+- First-invalid-field focus.
+- Cancel navigation.
+
+Use fakeFetch. No automated test should modify the real database.
+
+## Constraints
+
+- Do not implement Delete yet.
+- Do not implement payslip details yet.
+- Do not change API contracts or backend code.
+- Do not add dependencies.
+- No `any` in TypeScript.
+- Keep all fetch calls in the existing API client.
+- Do not start Step 6.
+
+## Verification
+
+Run lint, type checking, production build and all frontend tests.
+
+Report:
+1. Exact test counts and results.
+2. Changed files.
+3. Salary precision implementation and tests.
+4. Backend/frontend validation compatibility.
+5. Error handling and accessibility results.
+6. Git status.
+7. Confirmation that no backend files changed and nothing was committed.
+
+Stop and wait for my approval.
+````
+
+## 22. Stage 6: Filter race fix
+
+````text
+We need to fix one specific regression in the existing React frontend before proceeding to Stage 6 Step 6.
+
+## Scope: Fix department filter state preservation
+
+There is a reported issue in the Employee List page:
+
+For a few milliseconds after the department filter applies, changing the Status filter can cause the selected Department filter to be lost.
+
+### Instructions
+
+1. Inspect the current Employee List filter state management and URL synchronization.
+2. Identify the exact root cause before changing code.
+3. Fix the issue so that changing the Status filter always preserves the currently selected Department filter.
+4. Also verify the reverse interaction: changing Department must preserve the selected Status filter.
+5. Preserve the existing behavior for:
+   - Search debounce.
+   - Resetting pagination to page 1 when filters change.
+   - Browser back/forward navigation.
+   - URL query parameters.
+   - Request cancellation and stale-response handling.
+6. Add regression tests that reproduce the reported timing issue and verify that both filters remain selected and correctly represented in the URL and API request.
+7. Do not introduce new dependencies.
+8. Do not modify backend files, API contracts, database schema, or migrations.
+9. Do not start Step 6 or implement any unrelated improvements.
+10. Do not commit anything.
+
+### Verification
+
+Run:
+- Frontend lint.
+- Strict TypeScript type check.
+- Production build.
+- All frontend tests.
+
+Report:
+- Root cause.
+- Exact files changed.
+- Regression tests added and what they verify.
+- Full test results.
+- Confirmation that backend files and dependencies were untouched.
+- Git status.
+
+If the root cause is unclear, investigate further instead of applying a speculative fix.
+
+Stop after this fix and wait for my approval.
+````
+
+## 23. Stage 6: Remaining filter edge cases
+
+````text
+The main filter synchronization fix is approved.
+
+Before starting Step 6, please fix the two remaining edge cases you identified. Keep the scope strictly limited to these cases.
+
+## Case 1: Clear filters race condition
+
+If a typed filter is being applied at the same time the user clicks Clear filters, the typed filter must not remain active unexpectedly.
+
+Expected behavior:
+- Clear filters wins.
+- All filters are cleared from the URL and UI.
+- The API request uses the cleared filters.
+- Pagination resets to page 1.
+
+Add a deterministic regression test that reproduces this transition gap.
+
+## Case 2: Page correction race condition
+
+When an old URL points to a page beyond the last available page, the application automatically corrects it to the last valid page.
+
+If the user changes a filter during that correction, the correction must not overwrite or undo the new filter.
+
+Expected behavior:
+- The new filter remains selected.
+- The URL reflects the new filter and corrected page.
+- The API request uses the correct filters and page.
+- No stale correction overwrites a newer user action.
+
+Add a deterministic regression test.
+
+## Constraints
+
+- Preserve the already approved fix and its four regression tests.
+- Do not change debounce, cancellation, or stale-response behavior unless strictly necessary.
+- Do not add dependencies.
+- Do not modify backend files, API contracts, database schema, or migrations.
+- Do not implement Step 6.
+- Do not commit.
+
+## Verification
+
+Run lint, strict TypeScript type check, production build, and all frontend tests.
+
+Report the root cause of each remaining case, files changed, tests added, complete test results, and Git status.
+
+Stop and wait for approval.
+````
+
+## 24. Stage 6, Step 6: Delete Employee
+
+A first attempt to send this prompt was interrupted, so it was sent again in full.
+
+````text
+We have approved and completed Stage 6 Step 5 (Create/Edit forms) and all Employee List filter race-condition fixes.
+
+Now proceed with **Stage 6 – Step 6 ONLY: Delete Employee functionality**.
+
+Do not start Step 7 or any other future step.
+
+## 1. Inspect before implementation
+
+Review the existing:
+- Employee list page and row/card actions.
+- ConfirmDialog component.
+- Employee API service and error handling.
+- Existing tests and accessibility patterns.
+
+Use the existing architecture and components. Do not duplicate functionality.
+
+## 2. Delete functionality
+
+Implement deletion from the Employee List page.
+
+Expected behavior:
+
+1. Each employee row/card has a Delete action.
+2. Clicking Delete opens the existing confirmation dialog.
+3. The dialog clearly identifies the employee by name and asks for confirmation.
+4. Cancel closes the dialog without making an API request.
+5. Confirm calls the existing DELETE endpoint through the API service.
+6. While deleting:
+   - Prevent duplicate submissions.
+   - Show an appropriate loading state.
+   - Keep the dialog accessible.
+7. On success:
+   - Close the dialog.
+   - Show a success message.
+   - Refresh the list using the existing URL filters and pagination behavior.
+   - If the deleted employee was the only item on the last page, move to the previous valid page.
+8. On failure:
+   - Keep the employee in the list.
+   - Keep the dialog open where appropriate.
+   - Show a clear, accessible error message.
+   - Allow retry.
+
+## 3. Error handling
+
+Handle the existing API error types consistently:
+
+- 404: employee no longer exists; explain that the list will be refreshed.
+- 409: show a suitable conflict message if returned.
+- 500: friendly error with reference/trace ID when available.
+- Network error: connection message and retry.
+- Abort/cancellation: do not show it as a user-facing failure.
+
+Do not invent backend behavior or change the API contract.
+
+## 4. Accessibility
+
+- Use the existing ConfirmDialog and focus-management behavior.
+- Ensure Delete actions have accessible names identifying the employee.
+- Ensure keyboard users can confirm or cancel.
+- Ensure loading and errors are announced appropriately.
+- Restore focus sensibly after the dialog closes, including when the deleted row disappears.
+
+## 5. Tests
+
+Add tests for:
+
+- Delete action opens confirmation dialog.
+- Dialog displays the correct employee name.
+- Cancel makes no API request.
+- Confirm calls DELETE with the correct employee ID.
+- Successful deletion refreshes the list.
+- Deleting the only item on the last page navigates to the previous valid page.
+- 404 handling.
+- 409 handling.
+- 500 handling with trace ID.
+- Network failure and retry.
+- Preventing double submission.
+- Accessible dialog behavior and focus restoration.
+
+Use fakeFetch or the existing test utilities. Do not delete real employees from the development database.
+
+## 6. Constraints
+
+- Do not add dependencies.
+- Do not modify backend code, API contracts, database schema, or migrations.
+- Do not implement payslip details (Step 7).
+- Do not refactor unrelated filter logic.
+- Do not commit anything.
+- Preserve all existing functionality and tests.
+
+## 7. Verification
+
+Run:
+- Frontend lint.
+- Strict TypeScript type check.
+- Production build.
+- All frontend tests.
+
+Report:
+- Files changed.
+- Delete flow and error handling.
+- Accessibility behavior.
+- Tests added and full test results.
+- Confirmation that backend files and dependencies were untouched.
+- Git status.
+
+Stop after Step 6 and wait for my approval.
+````
+
+## 25. Stage 6, Step 7: Payslip page
+
+The prompt arrived cut off after "Avoid duplicate".
+
+````text
+Stage 6 Step 6 (Delete Employee) is approved.
+
+Proceed with **Stage 6 – Step 7 ONLY: Payslip Details Page**.
+
+Do not start Step 8 or Step 9.
+
+## 1. Inspect existing implementation first
+
+Review:
+- Existing payslip route and placeholder page.
+- Payslip API service and TypeScript response types.
+- Existing API error handling.
+- Page layout, PageHeader, Loading, Alert and shared components.
+- Existing employee list Payslip action and navigation behavior.
+- Current frontend tests.
+
+Use the existing API contract and architecture. Do not duplicate API logic.
+
+## 2. Payslip page functionality
+
+Implement the route:
+
+`/employees/:id/payslip?month=2026-03`
+
+The page must:
+
+- Read employee ID from the route.
+- Read month from the query string.
+- Fetch the payslip using the existing payslip service.
+- Display a clear loading state.
+- Display the payslip when successful.
+- Provide a way to return to the employee list.
+- Provide a month selector/input using the existing `YYYY-MM` format.
+- Changing the month must update the URL and fetch the new payslip.
+- Browser Back/Forward must restore the month and corresponding payslip.
+- If no valid month exists in the URL, choose a sensible default and update the URL consistently.
+- Avoid duplicate
+````
+
+## 26. Stage 6, Step 7: Future months
+
+````text
+The Step 7 implementation looks good overall.
+
+Before approval, please review one specific behavior:
+
+Currently, a syntactically valid future month in the URL is automatically replaced with the current month.
+
+Our requirement was to default to the current month only when the month is missing or invalid.
+
+Please adjust the behavior as follows:
+
+1. Missing month: default to the current month.
+2. Malformed month (not valid YYYY-MM): default to the current month.
+3. Valid YYYY-MM future month: preserve it in the URL and let the backend determine whether a payslip is available.
+4. Do not silently replace a valid user-selected month.
+5. Preserve existing debounce, cancellation, stale-request handling, and Back/Forward behavior.
+
+Add regression tests for valid future months and malformed months.
+
+Do not change backend code, dependencies, or unrelated behavior. Do not commit.
+
+Run lint, strict type check, production build, and all frontend tests.
+
+Report the changes and results, then stop for approval.
+````
+
+## 27. Run the app
+
+````text
+run app
+````
+
+## 28. Stage 6, Step 8: Responsive design, accessibility and browser check
+
+````text
+Stage 6 Step 7 (Payslip Details) is approved.
+
+Proceed with **Stage 6 – Step 8 ONLY: Final Frontend Responsive Design, Accessibility and Browser Verification**.
+
+Do not start Step 9 or commit anything.
+
+## 1. Inspect the complete frontend
+
+Review all implemented pages and shared components:
+
+- Employee list, search, filters and pagination.
+- Create employee.
+- Edit employee.
+- Delete confirmation dialog.
+- Payslip details and month selector.
+- Navigation, notices, alerts, loading and error states.
+- Not Found page.
+
+Identify actual issues before making changes. Do not redesign the application unnecessarily.
+
+## 2. Responsive verification
+
+Verify the complete application at these viewport widths:
+
+- 320px
+- 375px
+- 768px
+- 960px
+- 1280px
+
+Check:
+- No unintended horizontal scrolling.
+- Tables/cards remain readable.
+- Forms and buttons fit and remain usable.
+- Dialogs fit within the viewport.
+- Payslip earnings and deductions remain readable.
+- Navigation and notices do not overlap content.
+- Long employee names, emails, departments and error messages wrap safely.
+
+Fix only verified responsive issues.
+
+## 3. Accessibility review
+
+Review:
+- Semantic HTML and heading hierarchy.
+- Form labels and validation errors.
+- Keyboard navigation and visible focus.
+- Focus management when dialogs open, close or delete a row.
+- Accessible names for action buttons.
+- Live announcements for loading, success and errors.
+- Color contrast.
+- Reduced-motion support.
+- Screen-reader-friendly tables and pagination.
+- Month input accessibility.
+
+Use automated accessibility checks if the existing tooling supports them. Do not add dependencies without approval.
+
+Do not claim actual screen-reader verification unless one was used.
+
+## 4. Browser verification
+
+Use the existing installed browser/testing environment where practical.
+
+Verify the production build at desktop and mobile widths.
+
+Check the main workflows using fake/in-memory API data:
+- List and filters.
+- Create and edit.
+- Delete and retry.
+- Payslip and month changes.
+- Back/Forward navigation.
+- Loading, empty and error states.
+
+Do not modify or delete data in the real development database.
+
+If Firefox or Safari are unavailable, explicitly report that rather than claiming cross-browser verification.
+
+## 5. Regression protection
+
+Add tests only for actual bugs or missing coverage found during the review.
+
+Preserve all existing tests and behavior.
+
+## 6. Constraints
+
+- No new dependencies without approval.
+- No backend changes.
+- No API contract, database schema or migration changes.
+- No new functionality.
+- No unrelated refactoring.
+- Do not modify payroll calculation logic.
+- Do not commit.
+- Do not start Step 9.
+
+## 7. Verification
+
+Run:
+- Frontend lint.
+- Strict TypeScript type check.
+- Production build.
+- All frontend tests.
+
+Report:
+- Issues found and fixes made.
+- Exact viewport widths tested.
+- Browser and workflow verification results.
+- Accessibility checks and limitations.
+- Tests added and total test results.
+- Confirmation that backend and dependencies were untouched.
+- Git status.
+
+Stop after Step 8 and wait for approval.
+````
+
+## 29. Authentication plan
+
+````text
+We want to add Authentication to the existing EmployeePayroll application.
+
+First, inspect the current repository and prepare a detailed implementation plan. Do not modify any files yet.
+
+## Proposed Authentication Requirements
+
+1. ASP.NET Core JWT Bearer Authentication.
+2. Admin-only login initially; no public registration.
+3. Secure password hashing. Never store plain-text passwords.
+4. Login endpoint that validates credentials and issues a signed JWT.
+5. Protect all Employee and Payroll API endpoints.
+6. Keep the Health Check endpoint accessible without authentication.
+7. Configure JWT issuer, audience, signing key and expiration securely using configuration/environment variables.
+8. Never hardcode production secrets or credentials.
+9. Add JWT authorization support to Swagger.
+10. React Login page with email and password.
+11. Store and manage the authenticated session securely.
+12. Add logout functionality.
+13. Redirect unauthenticated users to Login.
+14. Handle expired and invalid tokens appropriately.
+15. Preserve all existing Employee and Payroll functionality.
+
+## Important Constraints
+
+- Inspect the existing architecture before proposing changes.
+- Prefer the simplest secure implementation appropriate for this assessment.
+- Do not introduce unnecessary Identity infrastructure, roles or complexity.
+- Explain whether ASP.NET Core Identity is justified or whether a simpler user/account implementation is more appropriate.
+- Explain the recommended token storage strategy for this React application, including XSS and CSRF considerations.
+- Do not expose credentials or signing keys in source control.
+- Do not modify the database or create migrations without explaining why they are necessary.
+- Do not add any automated tests, test projects or test dependencies. The previous requirement to remove all tests remains in force.
+- Do not commit or push.
+
+## Plan must include
+
+1. Backend architecture and files to add/change.
+2. Frontend architecture and files to add/change.
+3. Authentication and authorization flow.
+4. User account provisioning and password management.
+5. Database impact, if any.
+6. Security considerations.
+7. Configuration and local development setup.
+8. Implementation stages and verification steps.
+9. Potential risks and trade-offs.
+
+Do not implement anything yet.
+
+Present the plan and wait for approval.
+````
+
+## 30. Stage 6 checkpoint commit
+
+````text
+Before starting Authentication, create a clean Git checkpoint for the completed Stage 6 (React Frontend).
+
+**Important:**
+- Do NOT implement Authentication yet.
+- Do NOT delete or modify any tests.
+- Do NOT push to the remote repository.
+- Do NOT include unrelated changes in this commit.
+
+### 1. Inspect the working tree
+- Run `git status`.
+- Review all modified and untracked files.
+- Review the diffs carefully.
+- Confirm which files belong to the completed Stage 6.
+- Identify any unrelated changes. Do not silently include them.
+
+### 2. Verify the completed Stage 6
+Run the existing verification commands:
+- Frontend tests.
+- Frontend lint.
+- Frontend TypeScript type check.
+- Frontend production build.
+- Backend build and existing tests, if needed to confirm no regressions.
+
+Report actual results. Do not claim success for commands that were not executed.
+
+### 3. Commit
+If all checks pass:
+- Stage only the files belonging to the completed Stage 6.
+- Create this commit:
+
+`Complete React frontend for employee management and payroll`
+
+### 4. Final report
+Provide:
+- Commit hash.
+- Files included in the commit.
+- Verification results.
+- `git status --short --branch`.
+- Latest five commits.
+
+**Stop after the commit. Do not push and do not start Authentication.**
+````
+
+## 31. Backend authentication request
+
+````text
+Stage 1: Implement Backend JWT Authentication.
+
+The Stage 6 frontend checkpoint is committed:
+`6344daae4e363416053df2991aaa5e704c328caf`
+
+Implement the backend authentication according to the previously reviewed plan and these confirmed decisions:
+
+### Confirmed decisions
+- Keep ALL existing backend and frontend tests. Do not delete or disable any tests.
+- Use one configured admin account.
+- Store the admin email and hashed password in .NET User Secrets for development and environment variables in production.
+- Use JWT Bearer authentication.
+- Token lifetime: 60 minutes.
+- Frontend will store the token in sessionStorage in a later stage.
+- No public registration.
+- No database tables, migrations, or schema changes.
+- Do not introduce ASP.NET Identity.
+- Keep authentication implementation inside the API layer. Do not move authentication concerns into Domain.
+
+### Backend scope
+
+Implement:
+1. `POST /api/auth/login`.
+2. Login request/response DTOs.
+3. Secure password verification using ASP.NET Core PasswordHasher.
+4. JWT generation and validation.
+5. Configuration validation at startup. The API must fail clearly if required secrets or invalid JWT settings are missing.
+6. Authorization by default for API controllers, with only login and health endpoints explicitly public.
+7. Protect all Employee and Payslip endpoints.
+8. Login rate limiting (5 attempts per minute per IP), with a generic invalid-credentials response.
+9. Swagger Bearer authentication support in Development.
+10. Correct 401 and 429 ProblemDetails responses.
+11. Preserve the existing global exception handling and CORS behavior.
+12. Do not log passwords, hashes, or JWTs.
+
+### Security requirements
+- Never put secrets or real password hashes in tracked configuration files.
+- Use a strong signing key of at least 32 random bytes.
+- Validate issuer, audience, signature and expiration.
+- Keep the 60-minute expiration.
+- Use HTTPS in production.
+- Ensure missing or malformed security configuration causes a clear startup failure.
+- Do not add a default admin password or account.
+
+### Password setup
+Provide a safe local command to generate a password hash without exposing the entered password in terminal history or logs. Explain how to configure the admin credentials using User Secrets.
+
+### Tests
+Keep all existing tests. Add or update tests for:
+- Successful login.
+- Invalid email/password.
+- Missing or invalid configuration.
+- JWT validation and expiration.
+- Protected endpoints without a token.
+- Protected endpoints with a valid token.
+- Public health and login endpoints.
+- Login rate limiting.
+- Correct ProblemDetails responses.
+
+Use isolated test configuration and test credentials. Never depend on real User Secrets or production secrets in automated tests.
+
+### Verification
+After implementation:
+- Restore and build the full solution.
+- Run all backend unit and integration tests.
+- Run frontend tests, lint, type check and production build to confirm no regressions.
+- Verify Swagger in Development.
+- Verify that the API cannot start without required authentication secrets.
+- Verify no secrets were committed or added to tracked files.
+
+### Git restrictions
+- Do NOT commit.
+- Do NOT push.
+- Do NOT start frontend authentication yet.
+- Do NOT change the database schema or migrations.
+
+At the end, provide a detailed implementation summary, changed files, actual verification results, security considerations and current Git status.
+
+Stop and wait for my approval before starting the frontend authentication stage.
+````
+
+## 32. Backend authentication review
+
+````text
+Perform a READ-ONLY security and implementation review of the completed Backend Authentication stage.
+
+Do not modify any files, do not commit, and do not start frontend authentication.
+
+### 1. Dependency vulnerability verification
+Investigate CVE-2026-128145:
+- Run `dotnet list package --include-transitive` for the API project.
+- Inspect the resolved dependency graph, not just PackageReference entries.
+- Confirm the resolved Microsoft.Bcl.Cryptography version is 10.0.16 or later.
+- Check whether any other affected package versions remain.
+- Run NuGet vulnerability auditing and report the actual results.
+- Explain whether the direct package reference is necessary and whether it safely resolves the transitive dependency.
+
+### 2. Authentication security review
+Inspect the actual implementation and verify:
+- All employee and payslip endpoints require authentication.
+- Only login and health are public.
+- JWT validation checks signature, issuer, audience, lifetime and allowed algorithm.
+- Signing key validation and startup configuration checks are correct.
+- Password hashing and verification use PasswordHasher correctly.
+- Login errors do not reveal whether the email or password was incorrect.
+- Rate limiting is applied correctly and returns 429 with Retry-After.
+- 401 and 429 responses use the intended ProblemDetails format.
+- No passwords, password hashes, signing keys or tokens are logged.
+- Swagger is available only in Development and Bearer authorization works.
+- CORS, HTTPS redirection and HSTS middleware ordering is correct.
+
+Report any security weakness or concern, even if all tests pass.
+
+### 3. Admin setup command verification
+Review the exact PowerShell commands provided for:
+- Setting Admin:Email.
+- Generating the password hash using the hidden password prompt.
+- Saving Admin:PasswordHash.
+- Generating and saving a cryptographically secure 32-byte signing key.
+
+Check for PowerShell output contamination, command exit-code handling, and whether the hash command can accidentally capture build/startup messages instead of only the hash.
+
+Do not actually write to my User Secrets or ask me to enter credentials.
+
+Provide corrected commands if necessary.
+
+### 4. AI documentation
+Check whether the AI usage documentation records this Authentication stage. Report what is missing; do not modify it yet.
+
+### Final report
+Give me:
+- Dependency audit results and resolved package versions.
+- Security review findings.
+- Corrected setup commands, if needed.
+- Any required fixes, prioritized by severity.
+- Confirmation that no files were changed and Git status is unchanged.
+
+Stop and wait for approval.
+````
+
+## 33. Backend authentication review fixes
+
+````text
+Implement the approved Backend Authentication review fixes and update the missing AI documentation.
+
+The last committed checkpoint remains:
+`6344daa` — Complete React frontend for employee management and payroll.
+
+### General restrictions
+- Do NOT commit or push.
+- Do NOT start frontend authentication.
+- Do NOT change database schema or migrations.
+- Preserve all existing tests.
+- Do not change unrelated functionality.
+- Add regression tests for every code fix.
+
+### 1. Enforce secure Production transport
+Fix the finding that Production can accept login credentials over plain HTTP.
+
+Requirements:
+- Development may continue to support HTTP.
+- Production must not accept credentials over an unencrypted connection.
+- Support direct HTTPS hosting.
+- Also support deployment behind a properly configured trusted reverse proxy that terminates HTTPS.
+- Do not trust arbitrary forwarded headers from untrusted clients.
+- If the Production hosting configuration cannot establish that HTTPS is enforced, fail startup with a clear error.
+- Document the required hosting configuration.
+- Add tests for HTTP, HTTPS, and trusted-proxy scenarios.
+
+Do not introduce a configuration that merely suppresses the warning while still allowing insecure login.
+
+### 2. Strengthen signing-key validation
+- Require valid Base64 that decodes to exactly 32 bytes or more, according to the existing JWT design.
+- Reject obviously weak keys, including all-zero and repeated-byte keys.
+- Do not claim that inspecting a key can prove cryptographic randomness.
+- Continue generating keys using a cryptographically secure random number generator.
+- Add tests for malformed Base64, short keys, zero keys, repeated-byte keys and valid keys.
+
+### 3. IPv6 rate limiting
+- Improve login rate limiting so IPv6 clients are grouped by /64 network.
+- Preserve the existing five-attempts-per-minute policy.
+- Keep IPv4 behavior appropriate.
+- Add tests covering multiple IPv6 addresses in the same /64 and different /64 networks.
+
+### 4. Safe setup commands
+- Replace the fragile README commands with the safer PowerShell setup sequence from the review, after independently verifying its correctness.
+- Ensure build failures stop execution before any secrets are saved.
+- Ensure hash generation failures cannot result in saving build output or an invalid hash.
+- Ensure the signing key is generated securely.
+- Do not print the password, hash or signing key.
+- Check every command's exit code.
+- Explain how to update or rotate credentials safely.
+
+### 5. Validate admin configuration
+- Validate the admin email as a single valid email address, not a display-name format.
+- Validate the PasswordHasher hash format and structure sufficiently to reject malformed hashes that can never authenticate.
+- Do not expose secret values in validation errors.
+- Add tests for malformed email, malformed hash and valid values.
+
+### 6. EF tooling documentation
+- Explain how to run EF migration commands when startup authentication secrets are required.
+- Do not weaken Production startup validation just to make EF tooling work.
+- Prefer a safe design-time approach that does not require real production secrets.
+
+### 7. AI documentation
+Update:
+- `ai-usage/prompts.md`
+- `ai-usage/work-log.md`
+
+Include:
+- Stage 6 frontend implementation and its checkpoint commit.
+- Backend Authentication implementation and design decisions.
+- Authentication security review.
+- Vulnerability finding and its resolution.
+- Approved fixes implemented in this task.
+- Actual verification results.
+- Relevant prompts and AI-assisted work summary.
+
+Do not invent missing prompts or claim work that was not performed. Clearly distinguish historical results from current verification.
+
+### 8. Final verification
+- Restore and build the full solution.
+- Run all backend unit and integration tests.
+- Run all frontend tests.
+- Run frontend lint, TypeScript checks and production build.
+- Run dependency vulnerability audit.
+- Verify no secrets were added to tracked files.
+- Review all changes and inspect Git diff.
+- Confirm database and migrations remain unchanged.
+
+### Final report
+Provide:
+- Each finding fixed and how.
+- Tests added and actual results.
+- Dependency audit results.
+- Documentation changes.
+- Remaining limitations.
+- Git status and changed files.
+
+Do NOT commit or push. Do NOT start frontend authentication. Stop and wait for my approval.
 ````

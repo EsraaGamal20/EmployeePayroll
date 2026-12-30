@@ -1,11 +1,20 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EmployeePayroll.API;
+using EmployeePayroll.API.Auth;
 using EmployeePayroll.API.Errors;
+using EmployeePayroll.API.OpenApi;
 using EmployeePayroll.Application;
 using EmployeePayroll.Infrastructure;
 using EmployeePayroll.Infrastructure.Persistence;
 using Microsoft.OpenApi;
+
+// Runs before anything else, because the API cannot start until this hash is configured.
+if (args is [HashPasswordCommand.Name])
+{
+    Environment.ExitCode = HashPasswordCommand.Run();
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,20 +38,33 @@ builder.Services
 
 // Controllers and OpenAPI read different JSON options. Both need the same settings for Swagger to be accurate.
 builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
-builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+builder.Services.AddOpenApi(options =>
 {
-    // The generator lists an enum's string values but leaves out the type.
-    if (context.JsonTypeInfo.Type.IsEnum)
+    options.AddSchemaTransformer((schema, context, _) =>
     {
-        schema.Type = JsonSchemaType.String;
-    }
+        // The generator lists an enum's string values but leaves out the type.
+        if (context.JsonTypeInfo.Type.IsEnum)
+        {
+            schema.Type = JsonSchemaType.String;
+        }
 
-    return Task.CompletedTask;
-}));
+        return Task.CompletedTask;
+    });
+
+    options.AddDocumentTransformer<BearerSecurityTransformer>();
+    options.AddOperationTransformer<BearerSecurityTransformer>();
+});
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddConfiguredCors(builder.Configuration);
+builder.Services.AddConfiguredAuthentication(builder.Configuration);
+builder.Services.AddLoginRateLimit();
+
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Services.AddRequiredHttps(builder.Configuration);
+}
 
 var app = builder.Build();
 
@@ -59,13 +81,18 @@ if (app.Environment.IsDevelopment())
 else
 {
     // Not used in Development because browsers reject redirected CORS preflight requests.
-    app.UseHttpsRedirection();
+    app.UseRequiredHttps();
 }
 
+// CORS comes first, so preflight requests need no token and browsers can read 401 and 429 responses.
 app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapControllers();
-app.MapHealthChecks("/health");
+// Every controller action needs a token unless it is marked [AllowAnonymous].
+app.MapControllers().RequireAuthorization();
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();
 
