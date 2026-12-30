@@ -293,6 +293,63 @@ a {
   margin-top: var(--space-2);
 }
 
+/* Combobox */
+
+.combobox {
+  position: relative;
+}
+
+/* Over the fields below, so opening the list does not move them. */
+.combobox-popup {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  left: 0;
+  z-index: 1;
+  max-height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 15%);
+}
+
+.combobox-popup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combobox-popup li,
+.combobox-popup p:not(:empty) {
+  padding: var(--space-2) var(--space-3);
+}
+
+.combobox p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.combobox-popup li {
+  cursor: pointer;
+}
+
+.combobox-popup li:hover {
+  background: var(--color-background);
+}
+
+.combobox-popup li[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.combobox-popup li.active {
+  background: var(--color-primary);
+  color: #ffffff;
+  /* Windows high contrast removes backgrounds but keeps outlines. */
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
 /* Login */
 
 .login-page {

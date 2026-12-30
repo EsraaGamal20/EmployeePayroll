@@ -13,6 +13,23 @@ export function listEmployees(query: EmployeeListQuery = {}, signal?: AbortSigna
   return apiClient.get(EMPLOYEES_PATH, { query: { search, department, status, page, pageSize }, signal })
 }
 
+/**
+ * The department of every employee, with duplicates. The API has no list of departments, so the employees are
+ * the only source. It returns at most 100 of them per page.
+ */
+export async function listDepartments(signal?: AbortSignal): Promise<string[]> {
+  const departments: string[] = []
+  let page = 1
+  let totalPages: number
+  do {
+    const result = await listEmployees({ page, pageSize: 100 }, signal)
+    departments.push(...result.items.map((employee) => employee.department))
+    totalPages = result.totalPages
+    page++
+  } while (page <= totalPages)
+  return departments
+}
+
 export function getEmployee(id: string, signal?: AbortSignal): Promise<Employee> {
   return apiClient.get(employeePath(id), { signal })
 }

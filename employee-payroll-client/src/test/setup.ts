@@ -13,7 +13,7 @@ beforeEach(() => {
   saveSession(TEST_SESSION)
 })
 
-// jsdom does not implement these. Like a browser, the stand-ins focus the first button and return the focus on close.
+// jsdom implements neither these nor the scrolling below. Like a browser, the stand-ins focus the first button and return the focus on close.
 // Keeping the focus inside the dialog and the Escape key are the browser's work and are not tested here.
 const focusBeforeDialog = new WeakMap<HTMLDialogElement, Element | null>()
 HTMLDialogElement.prototype.showModal = function () {
@@ -28,3 +28,4 @@ HTMLDialogElement.prototype.close = function () {
   this.dispatchEvent(new Event('close'))
 }
 window.scrollTo = vi.fn()
+Element.prototype.scrollIntoView = vi.fn()

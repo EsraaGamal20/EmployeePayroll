@@ -1,16 +1,26 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { deferred } from '../test/deferred.ts'
 import { mona, pageOf } from '../test/employees.ts'
-import { fakeFetch, jsonResponse, problemResponse } from '../test/fakeFetch.ts'
+import { fakeFetch as fakeAnyFetch, jsonResponse, problemResponse } from '../test/fakeFetch.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
 const LIST = '/employees'
 const CREATE = '/employees/new'
 const EDIT = '/employees/0190-1/edit'
 
+/** Answers the form's request for the departments, and leaves only the other requests to the returned mock. */
+function fakeFetch(...responses: Response[]) {
+  const fetchMock = fakeAnyFetch(...responses)
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    url.includes('pageSize=100') ? Promise.resolve(pageOf([mona])) : fetchMock(url, init),
+  )
+  return fetchMock
+}
+
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name })
+const department = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Department' })
 const hireDate = () => screen.getByLabelText<HTMLInputElement>(/^Hire date/)
 const status = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Status' })
 const button = (name: string) => screen.getByRole('button', { name })
@@ -20,7 +30,7 @@ function inputs() {
     fullName: field('Full name').value,
     email: field('Email').value,
     jobTitle: field('Job title').value,
-    department: field('Department').value,
+    department: department().value,
     hireDate: hireDate().value,
     baseMonthlySalary: field('Base monthly salary').value,
     status: status().value,
@@ -41,7 +51,8 @@ async function fillForm() {
   await userEvent.type(field('Full name'), filled.fullName)
   await userEvent.type(field('Email'), filled.email)
   await userEvent.type(field('Job title'), filled.jobTitle)
-  await userEvent.type(field('Department'), filled.department)
+  await userEvent.type(department(), filled.department)
+  await userEvent.click(await screen.findByRole('option', { name: filled.department }))
   fireEvent.change(hireDate(), { target: { value: filled.hireDate } })
   await userEvent.type(field('Base monthly salary'), filled.baseMonthlySalary)
 }
@@ -294,8 +305,8 @@ describe('edit', () => {
 
     await userEvent.click(button('Save changes'))
 
-    await waitFor(() => expect(field('Department')).toHaveAccessibleDescription('Bad department.'))
-    expect(field('Department')).toHaveFocus()
+    await waitFor(() => expect(department()).toHaveAccessibleDescription('Bad department.'))
+    expect(department()).toHaveFocus()
     expect(field('Job title')).toHaveValue('Engineer II')
   })
 

@@ -378,6 +378,7 @@ Swagger documents the login, employee and payslip endpoints. `/health` returns p
 
 The assessment does not specify these points:
 
+- A department is free text, because there is no separate list of departments. The Create and Edit forms suggest the ones that employees already have, and a new name can be typed.
 - Job title and department are limited to 100 characters, and email to 254.
 - Salaries have at most two decimal places and 18 digits in total. Extra decimals are rejected, not rounded, but trailing zeros such as `1000.500` are accepted.
 - Emails are trimmed and lowercased before they are stored or compared, so uniqueness ignores case.
@@ -421,4 +422,4 @@ What I would improve with more time, most useful first:
 4. **A version number on each employee**, so that a second editor is warned instead of silently overwriting the first. This needs a database migration.
 5. **Stored payslips**, with the salary and rates that applied in that month, so that past payslips never change.
 6. **Separate calculation rules for each deduction type** once there are several, so that a new one does not touch the existing calculation.
-7. **Smaller items:** structured JSON logs, a department list to choose from, and a Content Security Policy where the frontend is hosted.
+7. **Smaller items:** structured JSON logs, a managed list of departments, and a Content Security Policy where the frontend is hosted.

@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
+import { listDepartments } from '../api/employees.ts'
 import { ApiError } from '../api/errors.ts'
 import type { Employee, EmployeeRequest } from '../api/types.ts'
 import { Alert } from '../components/Alert.tsx'
+import { Combobox } from '../components/Combobox.tsx'
 import { FormField } from '../components/FormField.tsx'
 import { RequestError } from '../components/RequestError.tsx'
+import { useApiQuery } from '../hooks/useApiQuery.ts'
 import { useFieldErrors } from '../hooks/useFieldErrors.ts'
 import { getToday } from '../utils/dates.ts'
+import { toDepartmentOptions } from './departments.ts'
 import { EmployeeNotFound } from './EmployeeNotFound.tsx'
 import { readSaveErrors } from './employeeSaveErrors.ts'
 import {
@@ -29,6 +33,12 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
   const [saveError, setSaveError] = useState<unknown>()
   const [isSaving, setIsSaving] = useState(false)
   const isMounted = useRef(false)
+  const departmentRef = useRef<HTMLInputElement>(null)
+  const departmentQuery = useApiQuery(listDepartments)
+  const departments = useMemo(
+    () => toDepartmentOptions(initialValues.department, departmentQuery.data ?? []),
+    [initialValues.department, departmentQuery.data],
+  )
 
   useEffect(() => {
     isMounted.current = true
@@ -68,18 +78,26 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
     }
   }
 
-  /** The props that every input and the select share. */
+  function changeField(field: EmployeeField, value: string) {
+    // A change made while saving would not be saved, so it must not look as if it was.
+    if (!isSaving) {
+      setValues({ ...values, [field]: value })
+      clearFieldError(field)
+    }
+  }
+
+  function retryDepartments() {
+    // The button disappears, so keep the keyboard focus nearby.
+    departmentRef.current?.focus()
+    departmentQuery.retry()
+  }
+
+  /** The props that the other inputs and the select share. */
   function control(field: EmployeeField) {
     return {
       name: field,
       value: values[field],
-      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        // A change made while saving would not be saved, so it must not look as if it was.
-        if (!isSaving) {
-          setValues({ ...values, [field]: event.target.value })
-          clearFieldError(field)
-        }
-      },
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => changeField(field, event.target.value),
     }
   }
 
@@ -98,7 +116,28 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
         {(props) => <input {...props} {...control('jobTitle')} />}
       </FormField>
       <FormField label="Department" required error={fieldErrors.department}>
-        {(props) => <input {...props} {...control('department')} />}
+        {(props) => (
+          <>
+            <Combobox
+              {...props}
+              ref={departmentRef}
+              name="department"
+              value={values.department}
+              onChange={(department) => changeField('department', department)}
+              options={departments}
+              listLabel="Departments"
+              emptyMessage={departmentQuery.isLoading ? 'Loading departments…' : 'No matching department. You can enter a new one.'}
+            />
+            {departmentQuery.error !== undefined && (
+              <p className="field-error" role="alert">
+                The department suggestions could not be loaded. You can still enter a department.{' '}
+                <button type="button" className="link-button-danger" onClick={retryDepartments}>
+                  Try again
+                </button>
+              </p>
+            )}
+          </>
+        )}
       </FormField>
       <FormField label="Hire date" required error={fieldErrors.hireDate}>
         {(props) => <input {...props} {...control('hireDate')} type="date" max={getToday()} />}
