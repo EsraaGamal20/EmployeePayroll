@@ -149,26 +149,42 @@ describe('month', () => {
       expect(address()).toBe(`${PAGE}?month=2026-05`)
     })
 
-    test('can be chosen, and Back and Forward restore it', async () => {
-      const fetchMock = fakeFetch(payslipOf('2026-04'), refused(), payslipOf('2026-04'), refused())
-      const { address, goBack, goForward } = renderApp(`${PAGE}?month=2026-04`)
+    test.each(['2026-05', '2027-01'])('cannot be chosen: %s is explained and sends nothing', async (month) => {
+      const fetchMock = fakeFetch(payslipOf('2026-04'))
+      const { address } = renderApp(`${PAGE}?month=2026-04`)
       await screen.findByText('Payslip for April 2026')
 
-      changeMonth('2027-01')
-      await screen.findByText("'Month' cannot be in the future.")
-      expect(address()).toBe(`${PAGE}?month=2027-01`)
-      expect(monthField()).toHaveValue('2027-01')
+      changeMonth(month)
+      await waitFor(() => expect(monthField()).toHaveAccessibleDescription('Choose the current month or an earlier one.'))
 
-      await goBack()
-      await screen.findByText('Payslip for April 2026')
-      await goForward()
-      await screen.findByText("'Month' cannot be in the future.")
-      expect(address()).toBe(`${PAGE}?month=2027-01`)
-      expect(monthField()).toHaveValue('2027-01')
-      expect(requests(fetchMock)).toEqual(
-        ['2026-04', '2027-01', '2026-04', '2027-01'].map((month) => `0190-1/payslip?month=${month}`),
-      )
+      expect(monthField()).toBeInvalid()
+      expect(address()).toBe(`${PAGE}?month=2026-04`)
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     })
+  })
+
+  test.each(['2026-04', '2026-03', '2025-12'])('the current or a past month can be chosen: %s', async (month) => {
+    fakeFetch(payslipOf('2026-02'), payslipOf(month))
+    const { address } = renderApp(`${PAGE}?month=2026-02`)
+    await screen.findByText('Payslip for February 2026')
+
+    changeMonth(month)
+
+    await waitFor(() => expect(address()).toBe(`${PAGE}?month=${month}`))
+    expect(monthField()).toBeValid()
+  })
+
+  // Local times around midnight, which are in another month in UTC wherever the tests run, except in UTC.
+  test.each([
+    [new Date(2026, 3, 30, 23, 59, 59), '2026-04'],
+    [new Date(2026, 4, 1, 0, 0, 1), '2026-05'],
+  ])('the calendar ends with the current local month', async (now, currentMonth) => {
+    vi.setSystemTime(now)
+    fakeFetch(payslipOf('2026-03'))
+    renderApp(`${PAGE}?month=2026-03`)
+    await screen.findByText('Payslip for March 2026')
+
+    expect(monthField()).toHaveAttribute('max', currentMonth)
   })
 
   test('changing it updates the address, and Back and Forward restore it with its payslip', async () => {
