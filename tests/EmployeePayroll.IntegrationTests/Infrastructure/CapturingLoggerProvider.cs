@@ -11,6 +11,9 @@ public sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
 
     public ConcurrentQueue<Exception> Exceptions { get; } = [];
 
+    /// <summary>Only the messages logged as Error or Critical.</summary>
+    public ConcurrentQueue<string> Errors { get; } = [];
+
     public ILogger CreateLogger(string categoryName) => this;
 
     public IDisposable? BeginScope<TState>(TState state)
@@ -25,7 +28,13 @@ public sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
         Exception? exception,
         Func<TState, Exception?, string> formatter)
     {
-        Messages.Enqueue($"{formatter(state, exception)} {exception}");
+        var message = $"{formatter(state, exception)} {exception}";
+        if (logLevel >= LogLevel.Error)
+        {
+            Errors.Enqueue(message);
+        }
+
+        Messages.Enqueue(message);
         if (exception is not null)
         {
             Exceptions.Enqueue(exception);

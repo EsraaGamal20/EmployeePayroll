@@ -31,7 +31,7 @@ API ──────────► Application ──► Domain
 | `EmployeePayroll.UnitTests` | Isolated tests of business logic and validation. | Application, Domain |
 | `EmployeePayroll.IntegrationTests` | Tests of the running API with a real SQL Server database. | API |
 
-The API references Infrastructure only to register its services at startup. Controllers depend on Application.
+The API uses Infrastructure to register its services, to prepare the database in Development, for the `dotnet ef` commands, and to recognize database commands that a client cancelled. No controller depends on Infrastructure.
 
 Each layer registers its own services through an extension method (`AddApplication`, `AddInfrastructure`) called from `Program.cs`.
 
