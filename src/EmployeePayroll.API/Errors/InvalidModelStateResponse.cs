@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -22,7 +23,7 @@ public static class InvalidModelStateResponse
 
         return new BadRequestObjectResult(problemDetails)
         {
-            ContentTypes = { "application/problem+json" }
+            ContentTypes = { MediaTypeNames.Application.ProblemJson }
         };
     }
 

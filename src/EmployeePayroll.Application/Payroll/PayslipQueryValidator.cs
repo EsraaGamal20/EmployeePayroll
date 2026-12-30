@@ -1,3 +1,4 @@
+using EmployeePayroll.Application.Common;
 using FluentValidation;
 
 namespace EmployeePayroll.Application.Payroll;
@@ -11,10 +12,7 @@ public class PayslipQueryValidator : AbstractValidator<PayslipQuery>
             .NotEmpty()
             .Must((query, _) => query.TryGetMonth(out DateOnly _))
             .WithMessage($"'{{PropertyName}}' must be a month in the format {PayslipQuery.MonthFormat}, such as 2026-03.")
-            .Must((query, _) => query.TryGetMonth(out var month) && month <= Today(timeProvider))
+            .Must((query, _) => query.TryGetMonth(out var month) && month <= timeProvider.GetLocalToday())
             .WithMessage("'{PropertyName}' cannot be in the future.");
     }
-
-    private static DateOnly Today(TimeProvider timeProvider) =>
-        DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
 }

@@ -5,7 +5,6 @@ interface LoadErrorProps {
   onRetry: () => void
 }
 
-/** Shown in place of data that could not be loaded. */
 export function LoadError({ error, onRetry }: LoadErrorProps) {
   return (
     <RequestError

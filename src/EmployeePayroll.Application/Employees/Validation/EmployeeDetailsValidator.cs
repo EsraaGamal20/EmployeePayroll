@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using EmployeePayroll.Application.Common;
 using EmployeePayroll.Domain.Employees;
 using FluentValidation;
 
@@ -25,7 +26,7 @@ public abstract partial class EmployeeDetailsValidator<T> : AbstractValidator<T>
 
         RuleFor(x => x.HireDate)
             .NotNull()
-            .Must(hireDate => hireDate <= Today(timeProvider))
+            .Must(hireDate => hireDate <= timeProvider.GetLocalToday())
             .WithMessage("'{PropertyName}' cannot be in the future.");
 
         RuleFor(x => x.BaseMonthlySalary)
@@ -35,9 +36,6 @@ public abstract partial class EmployeeDetailsValidator<T> : AbstractValidator<T>
 
         RuleFor(x => x.Status).NotNull().IsInEnum();
     }
-
-    private static DateOnly Today(TimeProvider timeProvider) =>
-        DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
 
     // Deliberately simple: one @, no inner spaces and a dot in the domain.
     // Surrounding spaces are allowed because normalization trims them.

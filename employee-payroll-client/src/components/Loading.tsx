@@ -1,8 +1,8 @@
 interface LoadingProps {
-  label?: string
+  label: string
 }
 
-export function Loading({ label = 'Loading…' }: LoadingProps) {
+export function Loading({ label }: LoadingProps) {
   return (
     <div className="loading" role="status">
       <span className="spinner" aria-hidden="true" />

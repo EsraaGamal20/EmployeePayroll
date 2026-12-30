@@ -105,9 +105,7 @@ public class HttpsTests(ApiFactory factory)
             Content = method == "POST" ? JsonContent.Create(Credentials) : null
         });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var problem = await ProblemAssert.HasStatusAsync(response, HttpStatusCode.BadRequest);
         Assert.Equal("This API only accepts HTTPS requests.", problem.GetProperty("detail").GetString());
     }
 

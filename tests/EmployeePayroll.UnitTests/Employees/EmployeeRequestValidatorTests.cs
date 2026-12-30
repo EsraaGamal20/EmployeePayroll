@@ -38,7 +38,10 @@ public class EmployeeRequestValidatorTests
     {
         var request = EmployeeTestData.ValidCreateRequest() with
         {
-            FullName = " ", Email = " ", JobTitle = " ", Department = " "
+            FullName = " ",
+            Email = " ",
+            JobTitle = " ",
+            Department = " "
         };
 
         var result = _createValidator.TestValidate(request);

@@ -5,13 +5,13 @@ import type { Employee, EmployeeRequest } from '../api/types.ts'
 import { Alert } from '../components/Alert.tsx'
 import { FormField } from '../components/FormField.tsx'
 import { RequestError } from '../components/RequestError.tsx'
+import { useFieldErrors } from '../hooks/useFieldErrors.ts'
 import { getToday } from '../utils/dates.ts'
 import { EmployeeNotFound } from './EmployeeNotFound.tsx'
 import { readSaveErrors } from './employeeSaveErrors.ts'
 import {
   validateEmployee,
   type EmployeeField,
-  type EmployeeFieldErrors,
   type EmployeeFormValues,
 } from './employeeValidation.ts'
 
@@ -25,11 +25,9 @@ interface EmployeeFormProps {
 
 export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: EmployeeFormProps) {
   const [values, setValues] = useState(initialValues)
-  const [fieldErrors, setFieldErrors] = useState<EmployeeFieldErrors>({})
+  const { formRef, fieldErrors, showFieldErrors, clearFieldError } = useFieldErrors<EmployeeField>()
   const [saveError, setSaveError] = useState<unknown>()
   const [isSaving, setIsSaving] = useState(false)
-  const [invalidSubmitCount, setInvalidSubmitCount] = useState(0)
-  const formRef = useRef<HTMLFormElement>(null)
   const isMounted = useRef(false)
 
   useEffect(() => {
@@ -38,20 +36,6 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
       isMounted.current = false
     }
   }, [])
-
-  // Runs after the errors are on the page, so screen readers read the error together with the field.
-  useEffect(() => {
-    if (invalidSubmitCount > 0) {
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-    }
-  }, [invalidSubmitCount])
-
-  function showFieldErrors(errors: EmployeeFieldErrors) {
-    setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) {
-      setInvalidSubmitCount((count) => count + 1)
-    }
-  }
 
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault()
@@ -66,7 +50,7 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
       return
     }
 
-    setFieldErrors({})
+    showFieldErrors({})
     setIsSaving(true)
     try {
       const employee = await save(result.request)
@@ -93,7 +77,7 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
         // A change made while saving would not be saved, so it must not look as if it was.
         if (!isSaving) {
           setValues({ ...values, [field]: event.target.value })
-          setFieldErrors({ ...fieldErrors, [field]: undefined })
+          clearFieldError(field)
         }
       },
     }

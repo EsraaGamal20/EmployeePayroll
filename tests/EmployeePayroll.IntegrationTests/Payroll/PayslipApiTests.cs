@@ -114,10 +114,6 @@ public class PayslipApiTests(ApiFactory factory)
 
     private async Task<JsonElement> GetProblemAsync(string url, HttpStatusCode status, HttpClient? client = null)
     {
-        var response = await (client ?? _client).GetAsync(url);
-
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
+        return await ProblemAssert.HasStatusAsync(await (client ?? _client).GetAsync(url), status);
     }
 }

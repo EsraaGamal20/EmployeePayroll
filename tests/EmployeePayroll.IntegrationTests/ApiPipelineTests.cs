@@ -55,8 +55,7 @@ public class ApiPipelineTests(ApiFactory factory)
     {
         var response = await factory.CreateClient().GetAsync("/api/unknown");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        await ProblemAssert.HasStatusAsync(response, HttpStatusCode.NotFound);
     }
 
     [Theory]
@@ -196,34 +195,5 @@ public class ApiPipelineTests(ApiFactory factory)
         public Task DeleteAsync(Guid id, CancellationToken cancellationToken) => throw Failure();
 
         private static InvalidOperationException Failure() => new(SecretMessage);
-    }
-
-    private sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
-    {
-        public List<Exception> Exceptions { get; } = [];
-
-        public ILogger CreateLogger(string categoryName) => this;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            if (exception is not null)
-            {
-                Exceptions.Add(exception);
-            }
-        }
-
-        public void Dispose()
-        {
-        }
     }
 }

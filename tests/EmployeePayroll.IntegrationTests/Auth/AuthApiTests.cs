@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -73,9 +72,9 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
     {
         var client = _api.CreateClient().LogOut();
 
-        var wrongEmail = await GetProblemAsync(
+        var wrongEmail = await ProblemAssert.HasStatusAsync(
             await LoginAsync(client, "other@example.test"), HttpStatusCode.Unauthorized);
-        var wrongPassword = await GetProblemAsync(
+        var wrongPassword = await ProblemAssert.HasStatusAsync(
             await LoginAsync(client, password: "wrong password"), HttpStatusCode.Unauthorized);
 
         Assert.Equal("The email or password is incorrect.", wrongEmail.GetProperty("detail").GetString());
@@ -87,7 +86,7 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
     {
         var response = await _api.CreateClient().LogOut().PostAsJsonAsync(LoginUrl, new { email = " " });
 
-        var problem = await GetProblemAsync(response, HttpStatusCode.BadRequest);
+        var problem = await ProblemAssert.HasStatusAsync(response, HttpStatusCode.BadRequest);
         Assert.Equal(
             ["email", "password"],
             problem.GetProperty("errors").EnumerateObject().Select(error => error.Name).Order());
@@ -102,7 +101,7 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
 
         var response = await factory.CreateClient().LogOut().SendAsync(request);
 
-        await GetProblemAsync(response, HttpStatusCode.Unauthorized);
+        await ProblemAssert.HasStatusAsync(response, HttpStatusCode.Unauthorized);
         Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
 
         // Without this header the browser would hide the 401 from the React app.
@@ -154,7 +153,7 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
 
         var response = await factory.CreateClient().UseToken(token).GetAsync(EmployeesUrl);
 
-        await GetProblemAsync(response, HttpStatusCode.Unauthorized);
+        await ProblemAssert.HasStatusAsync(response, HttpStatusCode.Unauthorized);
         Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
     }
 
@@ -193,7 +192,7 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
 
         var response = await LoginAsync(client);
 
-        var problem = await GetProblemAsync(response, HttpStatusCode.TooManyRequests);
+        var problem = await ProblemAssert.HasStatusAsync(response, HttpStatusCode.TooManyRequests);
         Assert.Equal(
             "Too many login attempts. Wait a minute and try again.", problem.GetProperty("detail").GetString());
         Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 60);
@@ -327,18 +326,6 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
         return context.Response.StatusCode;
     }
 
-    private static async Task<JsonElement> GetProblemAsync(HttpResponseMessage response, HttpStatusCode status)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal((int)status, problem.GetProperty("status").GetInt32());
-        Assert.False(string.IsNullOrEmpty(problem.GetProperty("title").GetString()));
-        Assert.False(string.IsNullOrEmpty(problem.GetProperty("traceId").GetString()));
-        return problem;
-    }
-
     private static IEnumerable<string> WithoutTraceId(JsonElement problem) =>
         problem.EnumerateObject().Where(property => property.Name != "traceId").Select(property => property.ToString());
 
@@ -356,29 +343,5 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
         claims["exp"] = JsonSerializer.SerializeToElement(DateTimeOffset.UtcNow.AddYears(1).ToUnixTimeSeconds());
         parts[1] = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(claims));
         return string.Join('.', parts);
-    }
-
-    private sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
-    {
-        public ConcurrentQueue<string> Messages { get; } = [];
-
-        public ILogger CreateLogger(string categoryName) => this;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
-            Messages.Enqueue($"{formatter(state, exception)} {exception}");
-
-        public void Dispose()
-        {
-        }
     }
 }

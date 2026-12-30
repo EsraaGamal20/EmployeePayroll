@@ -38,12 +38,8 @@ public class EmployeeConcurrencyTests(ApiFactory factory)
 
         var response = await api.CreateClient().SendAsync(request);
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(404, problem.GetProperty("status").GetInt32());
+        var problem = await ProblemAssert.HasStatusAsync(response, HttpStatusCode.NotFound);
         Assert.Equal($"Employee '{id}' was not found.", problem.GetProperty("detail").GetString());
-        Assert.False(string.IsNullOrEmpty(problem.GetProperty("traceId").GetString()));
 
         // The late update must not bring the employee back.
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"{Url}/{id}")).StatusCode);

@@ -21,8 +21,6 @@ public sealed class AuthSettings
     // 32 random bytes have about 30 different values, and fewer than 16 practically never.
     private const int MinDifferentSigningKeyBytes = 16;
 
-    // The longest email the login endpoint accepts.
-    private const int MaxEmailLength = 254;
     private const int MaxExpirationMinutes = 60;
 
     private AuthSettings()
@@ -47,30 +45,16 @@ public sealed class AuthSettings
     {
         var problems = new List<string>();
 
-        var issuer = Read(IssuerKey);
-        var audience = Read(AudienceKey);
-        var expiration = Read(ExpirationMinutesKey);
-        var signingKeyText = Read(SigningKeyKey);
-        var adminEmail = Read(AdminEmailKey);
-        var adminPasswordHash = Read(AdminPasswordHashKey);
+        var issuer = Read(configuration, IssuerKey, problems);
+        var audience = Read(configuration, AudienceKey, problems);
+        var expiration = Read(configuration, ExpirationMinutesKey, problems);
+        var signingKeyText = Read(configuration, SigningKeyKey, problems);
+        var adminEmail = Read(configuration, AdminEmailKey, problems);
+        var adminPasswordHash = Read(configuration, AdminPasswordHashKey, problems);
 
-        var isWholeNumber = int.TryParse(
-            expiration, NumberStyles.None, CultureInfo.InvariantCulture, out var expirationMinutes);
-        if (expiration is not null && (!isWholeNumber || expirationMinutes is < 1 or > MaxExpirationMinutes))
-        {
-            problems.Add($"'{ExpirationMinutesKey}' must be a whole number from 1 to {MaxExpirationMinutes}.");
-        }
-
-        var signingKey = DecodeBase64(signingKeyText);
-        if (signingKeyText is not null && signingKey is not { Length: >= MinSigningKeyBytes })
-        {
-            problems.Add($"'{SigningKeyKey}' must be at least {MinSigningKeyBytes} random bytes, encoded as Base64.");
-        }
-        else if (signingKey is not null && signingKey.Distinct().Count() < MinDifferentSigningKeyBytes)
-        {
-            // This catches placeholders such as all zeros. It cannot prove that a key is random.
-            problems.Add($"'{SigningKeyKey}' repeats the same few bytes, so it is easy to guess. Generate a random key.");
-        }
+        // A missing value is null and already reported, so each check skips it.
+        var tokenLifetime = ParseTokenLifetime(expiration, problems);
+        var signingKey = ParseSigningKey(signingKeyText, problems);
 
         if (adminEmail is not null && !IsPlainEmail(adminEmail))
         {
@@ -93,38 +77,65 @@ public sealed class AuthSettings
         {
             Issuer = issuer!,
             Audience = audience!,
-            TokenLifetime = TimeSpan.FromMinutes(expirationMinutes),
+            TokenLifetime = tokenLifetime,
             SigningKey = signingKey!,
             AdminEmail = adminEmail!,
             AdminPasswordHash = adminPasswordHash!
         };
-
-        string? Read(string key)
-        {
-            var value = configuration[key];
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                return value.Trim();
-            }
-
-            problems.Add($"'{key}' is missing.");
-            return null;
-        }
     }
 
-    // MailAddress also accepts forms such as "Admin <admin@example.com>", which nobody would type to log in.
-    private static bool IsPlainEmail(string value) =>
-        value.Length <= MaxEmailLength
-        && MailAddress.TryCreate(value, out var address)
-        && address.Address == value;
+    private static string? Read(IConfiguration configuration, string key, List<string> problems)
+    {
+        var value = configuration[key];
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            return value.Trim();
+        }
 
-    private static byte[]? DecodeBase64(string? value)
+        problems.Add($"'{key}' is missing.");
+        return null;
+    }
+
+    private static TimeSpan ParseTokenLifetime(string? value, List<string> problems)
+    {
+        var isWholeNumber = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes);
+        if (value is not null && (!isWholeNumber || minutes is < 1 or > MaxExpirationMinutes))
+        {
+            problems.Add($"'{ExpirationMinutesKey}' must be a whole number from 1 to {MaxExpirationMinutes}.");
+        }
+
+        return TimeSpan.FromMinutes(minutes);
+    }
+
+    private static byte[]? ParseSigningKey(string? value, List<string> problems)
     {
         if (value is null)
         {
             return null;
         }
 
+        var key = DecodeBase64(value);
+        if (key is not { Length: >= MinSigningKeyBytes })
+        {
+            problems.Add($"'{SigningKeyKey}' must be at least {MinSigningKeyBytes} random bytes, encoded as Base64.");
+        }
+        else if (key.Distinct().Count() < MinDifferentSigningKeyBytes)
+        {
+            // This catches placeholders such as all zeros. It cannot prove that a key is random.
+            problems.Add($"'{SigningKeyKey}' repeats the same few bytes, so it is easy to guess. Generate a random key.");
+        }
+
+        return key;
+    }
+
+    // MailAddress also accepts forms such as "Admin <admin@example.com>", which nobody would type to log in.
+    private static bool IsPlainEmail(string value) =>
+        value.Length <= LoginRequest.EmailMaxLength
+        && MailAddress.TryCreate(value, out var address)
+        && address.Address == value;
+
+    private static byte[]? DecodeBase64(string value)
+    {
         var buffer = new byte[value.Length];
         return Convert.TryFromBase64String(value, buffer, out var length) ? buffer[..length] : null;
     }

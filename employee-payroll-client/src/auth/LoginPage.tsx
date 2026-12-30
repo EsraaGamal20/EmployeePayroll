@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { logIn } from '../api/auth.ts'
 import { ApiError } from '../api/errors.ts'
@@ -7,6 +7,7 @@ import { Alert } from '../components/Alert.tsx'
 import { FormField } from '../components/FormField.tsx'
 import { PageHeader } from '../components/PageHeader.tsx'
 import { RequestError } from '../components/RequestError.tsx'
+import { useFieldErrors } from '../hooks/useFieldErrors.ts'
 import { readReturnTo } from './returnTo.ts'
 import { endSession, getSessionStatus, saveSession, useSessionStatus, type SessionStatus } from './session.ts'
 
@@ -16,31 +17,15 @@ export function LoginPage() {
   const status = useSessionStatus()
   const { search } = useLocation()
   const [values, setValues] = useState<LoginRequest>({ email: '', password: '' })
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const { formRef, fieldErrors, showFieldErrors, clearFieldError } = useFieldErrors<keyof LoginRequest>()
   const [loginError, setLoginError] = useState<unknown>()
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const [isLoggingIn, setIsLoggingIn] = useState(false)
   const [hasTried, setHasTried] = useState(false)
-  const [invalidSubmitCount, setInvalidSubmitCount] = useState(0)
-  const formRef = useRef<HTMLFormElement>(null)
-
-  // Runs after the errors are on the page, so screen readers read the error together with the field.
-  useEffect(() => {
-    if (invalidSubmitCount > 0) {
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-    }
-  }, [invalidSubmitCount])
 
   // Covers a successful login as well as opening this page while logged in.
   if (status === 'active') {
     return <Navigate to={readReturnTo(search)} replace />
-  }
-
-  function showFieldErrors(errors: FieldErrors) {
-    setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) {
-      setInvalidSubmitCount((count) => count + 1)
-    }
   }
 
   async function handleSubmit(event: SubmitEvent) {
@@ -83,7 +68,7 @@ export function LoginPage() {
         // The request with the previous input is already on its way.
         if (!isLoggingIn) {
           setValues({ ...values, [field]: event.target.value })
-          setFieldErrors({ ...fieldErrors, [field]: undefined })
+          clearFieldError(field)
         }
       },
     }

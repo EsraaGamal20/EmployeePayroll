@@ -167,9 +167,9 @@ public class EmployeeApiTests(ApiFactory factory)
     {
         var url = $"{Url}/{Guid.NewGuid()}";
 
-        await AssertProblemAsync(await _client.GetAsync(url), HttpStatusCode.NotFound);
-        await AssertProblemAsync(await _client.PutAsJsonAsync(url, Request()), HttpStatusCode.NotFound);
-        await AssertProblemAsync(await _client.DeleteAsync(url), HttpStatusCode.NotFound);
+        await ProblemAssert.HasStatusAsync(await _client.GetAsync(url), HttpStatusCode.NotFound);
+        await ProblemAssert.HasStatusAsync(await _client.PutAsJsonAsync(url, Request()), HttpStatusCode.NotFound);
+        await ProblemAssert.HasStatusAsync(await _client.DeleteAsync(url), HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -180,8 +180,8 @@ public class EmployeeApiTests(ApiFactory factory)
         var otherId = await CreateAsync();
         var duplicate = Request(email: email.ToUpperInvariant());
 
-        await AssertProblemAsync(await _client.PostAsJsonAsync(Url, duplicate), HttpStatusCode.Conflict);
-        await AssertProblemAsync(
+        await ProblemAssert.HasStatusAsync(await _client.PostAsJsonAsync(Url, duplicate), HttpStatusCode.Conflict);
+        await ProblemAssert.HasStatusAsync(
             await _client.PutAsJsonAsync($"{Url}/{otherId}", duplicate), HttpStatusCode.Conflict);
     }
 
@@ -218,15 +218,15 @@ public class EmployeeApiTests(ApiFactory factory)
         string department = "Testing",
         string? email = null,
         string status = "Active") => new
-    {
-        fullName,
-        email = email ?? UniqueEmail(),
-        jobTitle = "Tester",
-        department,
-        hireDate = "2024-02-29",
-        baseMonthlySalary = 12500.55m,
-        status
-    };
+        {
+            fullName,
+            email = email ?? UniqueEmail(),
+            jobTitle = "Tester",
+            department,
+            hireDate = "2024-02-29",
+            baseMonthlySalary = 12500.55m,
+            status
+        };
 
     private static string UniqueEmail() => $"{Guid.NewGuid():N}@example.com";
 
@@ -235,22 +235,9 @@ public class EmployeeApiTests(ApiFactory factory)
     private static async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response) =>
         await response.Content.ReadFromJsonAsync<JsonElement>();
 
-    private static async Task<JsonElement> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status)
-    {
-        Assert.Equal(status, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-
-        var problem = await ReadJsonAsync(response);
-        Assert.Equal((int)status, problem.GetProperty("status").GetInt32());
-        Assert.False(string.IsNullOrEmpty(problem.GetProperty("title").GetString()));
-        Assert.False(string.IsNullOrEmpty(problem.GetProperty("type").GetString()));
-        Assert.False(string.IsNullOrEmpty(problem.GetProperty("traceId").GetString()));
-        return problem;
-    }
-
     private static async Task AssertInvalidFieldsAsync(HttpResponseMessage response, params string[] fields)
     {
-        var problem = await AssertProblemAsync(response, HttpStatusCode.BadRequest);
+        var problem = await ProblemAssert.HasStatusAsync(response, HttpStatusCode.BadRequest);
 
         Assert.Equal("One or more validation errors occurred.", problem.GetProperty("title").GetString());
         Assert.Equal(

@@ -7,7 +7,6 @@ using EmployeePayroll.API.OpenApi;
 using EmployeePayroll.Application;
 using EmployeePayroll.Infrastructure;
 using EmployeePayroll.Infrastructure.Persistence;
-using Microsoft.OpenApi;
 
 // Runs before anything else, because the API cannot start until this hash is configured.
 if (args is [HashPasswordCommand.Name])
@@ -38,22 +37,7 @@ builder.Services
 
 // Controllers and OpenAPI read different JSON options. Both need the same settings for Swagger to be accurate.
 builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
-builder.Services.AddOpenApi(options =>
-{
-    options.AddSchemaTransformer((schema, context, _) =>
-    {
-        // The generator lists an enum's string values but leaves out the type.
-        if (context.JsonTypeInfo.Type.IsEnum)
-        {
-            schema.Type = JsonSchemaType.String;
-        }
-
-        return Task.CompletedTask;
-    });
-
-    options.AddDocumentTransformer<BearerSecurityTransformer>();
-    options.AddOperationTransformer<BearerSecurityTransformer>();
-});
+builder.Services.AddConfiguredOpenApi();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
