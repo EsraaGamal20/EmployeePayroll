@@ -1,13 +1,16 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { readDevCertificate } from './devCertificate.ts'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
   plugins: [react()],
   server: {
     // The API accepts browser calls only from this origin, so stop if the port is busy instead of using another.
     port: 5173,
     strictPort: true,
+    // Builds and tests start no server, so they need no certificate. "vite preview" uses this one too.
+    https: command === 'serve' && mode !== 'test' ? readDevCertificate() : undefined,
   },
   test: {
     environment: 'jsdom',
@@ -18,4 +21,4 @@ export default defineConfig({
     unstubGlobals: true,
     unstubEnvs: true,
   },
-})
+}))

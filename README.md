@@ -112,18 +112,37 @@ Prerequisites: .NET SDK 10.0.405 or a later 10.0 SDK, SQL Server, and Node.js 24
 
 ### Backend
 
-The API does not start until the admin account and signing key are set. Do that once first: see [Authentication configuration](#authentication-configuration).
+The API does not start until the admin account and signing key are set. Do that once first: see [Authentication configuration](#authentication-configuration). It also needs the [development certificate](#development-certificate).
 
 Then, from the repository root:
 
 ```
 dotnet build
-dotnet run --project src/EmployeePayroll.API --launch-profile http
+dotnet run --project src/EmployeePayroll.API --launch-profile https
 ```
 
-Swagger UI is available in Development at <http://localhost:5085/swagger>. To call the protected endpoints there, run `POST /api/auth/login`, copy the `accessToken`, select **Authorize** and paste it.
+Swagger UI is available in Development at <https://localhost:7085/swagger>. To call the protected endpoints there, run `POST /api/auth/login`, copy the `accessToken`, select **Authorize** and paste it.
 
-For HTTPS, use `--launch-profile https`. You may need to trust the development certificate first with `dotnet dev-certs https --trust`.
+### Development certificate
+
+In development, the API (`https://localhost:7085`) and the frontend (`https://localhost:5173`) use only HTTPS, with the same ASP.NET Core development certificate. Create and trust it once per computer, and confirm the Windows prompt:
+
+```
+dotnet dev-certs https --trust
+```
+
+To see whether it is trusted and when it expires, run `dotnet dev-certs https --check --trust`.
+
+The certificate is valid for one year. To renew it, or if the browser still shows a certificate warning, replace it and then restart the API, the frontend and the browser:
+
+```
+dotnet dev-certs https --clean
+dotnet dev-certs https --trust
+```
+
+This replaces the development certificate of every ASP.NET Core project on the computer, not only this one.
+
+The certificate stays in your Windows user's certificate store. When the frontend starts, it exports a copy with the private key to a temporary folder, reads it and deletes it, so there is no certificate file to renew or commit. Firefox can use its own list of trusted certificates. If it shows a warning, set `security.enterprise_roots.enabled` to `true` in `about:config`.
 
 ### Tests
 
@@ -307,11 +326,11 @@ Define the whole `Payroll` section in one place. .NET merges lists from several 
 
 ### CORS
 
-Browser apps can call the API only from the origins listed in `Cors:AllowedOrigins`. Development allows `http://localhost:5173`, and other environments allow none by default. To add an origin, set `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1` and so on. The API does not start if an origin is `*`.
+Browser apps can call the API only from the origins listed in `Cors:AllowedOrigins`. Development allows only `https://localhost:5173`, and other environments allow none by default. To add an origin, set `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1` and so on. The API does not start if an origin is `*`.
 
 ### Frontend
 
-Start the API first, then in a second terminal:
+The frontend needs the trusted [development certificate](#development-certificate) and the `dotnet` command. Start the API first, then in a second terminal:
 
 ```
 cd employee-payroll-client
@@ -319,7 +338,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173> and log in with the email and password you chose in [Authentication configuration](#authentication-configuration). There is no default account. If you forgot the password, run that script again.
+Open <https://localhost:5173> and log in with the email and password you chose in [Authentication configuration](#authentication-configuration). There is no default account. If you forgot the password, run that script again.
 
 The port is fixed, because the API accepts browser calls only from this address. The API's address is set by `VITE_API_BASE_URL` in `employee-payroll-client/.env.development`.
 
