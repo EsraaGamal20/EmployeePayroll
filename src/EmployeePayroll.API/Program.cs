@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EmployeePayroll.API;
@@ -9,9 +10,27 @@ using EmployeePayroll.Infrastructure;
 using EmployeePayroll.Infrastructure.Persistence;
 
 // Runs before anything else, because the API cannot start until this hash is configured.
-if (args is [HashPasswordCommand.Name])
+// Only the hash goes to the standard output, so that a script can capture it.
+if (args is ["hash-password"])
 {
-    Environment.ExitCode = HashPasswordCommand.Run();
+    if (OperatingSystem.IsWindows() && !Console.IsInputRedirected)
+    {
+        // Otherwise, Windows replaces letters outside the console's code page with question marks.
+        Console.InputEncoding = Encoding.Unicode;
+    }
+
+    Console.Error.Write("Password: ");
+    var password = Console.ReadLine();
+
+    // The login endpoint rejects these passwords, so their hash would be useless.
+    if (string.IsNullOrWhiteSpace(password) || password.Length > LoginRequest.PasswordMaxLength)
+    {
+        Console.Error.WriteLine($"The password must have 1 to {LoginRequest.PasswordMaxLength} characters.");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    Console.WriteLine(AdminAuthenticator.HashPassword(password));
     return;
 }
 
@@ -42,7 +61,7 @@ builder.Services.AddConfiguredOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddConfiguredCors(builder.Configuration);
-builder.Services.AddConfiguredAuthentication(builder.Configuration);
+builder.Services.AddConfiguredAuthentication();
 builder.Services.AddLoginRateLimit();
 
 if (!builder.Environment.IsDevelopment())

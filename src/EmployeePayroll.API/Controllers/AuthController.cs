@@ -17,7 +17,7 @@ public class AuthController(
     /// <response code="200">A token for the other endpoints.</response>
     /// <response code="400">The request is malformed, or the email or password is missing.</response>
     /// <response code="401">The email or password is incorrect.</response>
-    /// <response code="429">Too many attempts from this IP address or IPv6 network in the last minute.</response>
+    /// <response code="429">Too many attempts from this IP address in the last minute.</response>
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting(AuthConfiguration.LoginRateLimitPolicy)]

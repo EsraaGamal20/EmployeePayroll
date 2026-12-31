@@ -6,6 +6,7 @@ namespace EmployeePayroll.API.Auth;
 public class LoginRequest
 {
     public const int EmailMaxLength = 254;
+    public const int PasswordMaxLength = 128;
 
     /// <summary>Required. The admin's email, ignoring case.</summary>
     [Required(ErrorMessage = "'Email' must not be empty.")]
@@ -14,6 +15,6 @@ public class LoginRequest
 
     /// <summary>Required.</summary>
     [Required(ErrorMessage = "'Password' must not be empty.")]
-    [MaxLength(AdminPassword.MaxLength, ErrorMessage = "'Password' must be {1} characters or fewer.")]
+    [MaxLength(PasswordMaxLength, ErrorMessage = "'Password' must be {1} characters or fewer.")]
     public string? Password { get; init; }
 }

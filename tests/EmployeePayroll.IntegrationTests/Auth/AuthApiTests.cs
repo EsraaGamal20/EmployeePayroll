@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
-using EmployeePayroll.API.Auth;
 using EmployeePayroll.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -13,6 +12,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -193,8 +193,7 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
         var response = await LoginAsync(client);
 
         var problem = await ProblemAssert.HasStatusAsync(response, HttpStatusCode.TooManyRequests);
-        Assert.Equal(
-            "Too many login attempts. Wait a minute and try again.", problem.GetProperty("detail").GetString());
+        Assert.Equal("Too Many Requests", problem.GetProperty("title").GetString());
         Assert.InRange(response.Headers.RetryAfter!.Delta!.Value.TotalSeconds, 1, 60);
         Assert.Equal([ApiFactory.AllowedOrigin], response.Headers.GetValues("Access-Control-Allow-Origin"));
 
@@ -213,38 +212,21 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, await LoginFromAsync("192.0.2.1"));
         Assert.Equal(StatusCodes.Status401Unauthorized, await LoginFromAsync("192.0.2.2"));
-
-        // The same IPv4 address, written the way a server that also listens on IPv6 sees it.
-        Assert.Equal(StatusCodes.Status429TooManyRequests, await LoginFromAsync("::ffff:192.0.2.1"));
-        Assert.Equal(StatusCodes.Status401Unauthorized, await LoginFromAsync("::ffff:192.0.2.3"));
-    }
-
-    [Fact]
-    public async Task Login_attempts_are_counted_together_for_each_ipv6_64_network()
-    {
-        for (var attempt = 1; attempt <= 5; attempt++)
-        {
-            Assert.Equal(StatusCodes.Status401Unauthorized, await LoginFromAsync($"2001:db8:0:1:{attempt}::{attempt}"));
-        }
-
-        Assert.Equal(
-            StatusCodes.Status429TooManyRequests, await LoginFromAsync("2001:db8:0:1:ffff:ffff:ffff:ffff"));
-        Assert.Equal(StatusCodes.Status401Unauthorized, await LoginFromAsync("2001:db8:0:2::1"));
     }
 
     [Theory]
-    [InlineData(AuthSettings.SigningKeyKey, "")]
-    [InlineData(AuthSettings.SigningKeyKey, "dG9vIHNob3J0")]
-    [InlineData(AuthSettings.AdminEmailKey, "")]
-    [InlineData(AuthSettings.AdminPasswordHashKey, "")]
-    [InlineData(AuthSettings.ExpirationMinutesKey, "600")]
-    public void Invalid_authentication_settings_stop_the_api_from_starting(string key, string value)
+    [InlineData("Jwt:SigningKey", "", "'Jwt:SigningKey'")]
+    [InlineData("Jwt:SigningKey", "dG9vIHNob3J0", "'Jwt:SigningKey'")]
+    [InlineData("Admin:Email", "", "'Email'")]
+    [InlineData("Admin:PasswordHash", "", "'PasswordHash'")]
+    [InlineData("Jwt:ExpirationMinutes", "600", "'ExpirationMinutes'")]
+    public void Invalid_authentication_settings_stop_the_api_from_starting(string key, string value, string expectedName)
     {
         using var misconfiguredApi = factory.WithWebHostBuilder(builder => builder.UseSetting(key, value));
 
-        var exception = Assert.Throws<InvalidOperationException>(() => misconfiguredApi.CreateClient());
+        var exception = Assert.Throws<OptionsValidationException>(() => misconfiguredApi.CreateClient());
 
-        Assert.Contains($"'{key}'", exception.Message);
+        Assert.Contains(expectedName, exception.Message);
     }
 
     [Fact]
@@ -274,8 +256,8 @@ public sealed class AuthApiTests(ApiFactory factory) : IDisposable
         Assert.Contains("Executing action method", text); // Trace messages are included.
         Assert.DoesNotContain(wrongPassword, text);
         Assert.DoesNotContain(TestAuth.AdminPassword, text);
-        Assert.DoesNotContain(TestAuth.Settings[AuthSettings.AdminPasswordHashKey], text);
-        Assert.DoesNotContain(TestAuth.Settings[AuthSettings.SigningKeyKey], text);
+        Assert.DoesNotContain(TestAuth.Settings["Admin:PasswordHash"], text);
+        Assert.DoesNotContain(TestAuth.Settings["Jwt:SigningKey"], text);
         Assert.DoesNotContain(token, text);
         Assert.DoesNotContain(expiredToken, text);
     }

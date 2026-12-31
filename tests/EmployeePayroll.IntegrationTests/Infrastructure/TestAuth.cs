@@ -1,6 +1,5 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
-using EmployeePayroll.API.Auth;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -23,12 +22,12 @@ public static class TestAuth
 
     public static IReadOnlyDictionary<string, string> Settings { get; } = new Dictionary<string, string>
     {
-        [AuthSettings.IssuerKey] = Issuer,
-        [AuthSettings.AudienceKey] = Audience,
-        [AuthSettings.ExpirationMinutesKey] = "60",
-        [AuthSettings.SigningKeyKey] = Convert.ToBase64String(SigningKey),
-        [AuthSettings.AdminEmailKey] = AdminEmail,
-        [AuthSettings.AdminPasswordHashKey] = API.Auth.AdminPassword.Hash(AdminPassword)
+        ["Jwt:Issuer"] = Issuer,
+        ["Jwt:Audience"] = Audience,
+        ["Jwt:ExpirationMinutes"] = "60",
+        ["Jwt:SigningKey"] = Convert.ToBase64String(SigningKey),
+        ["Admin:Email"] = AdminEmail,
+        ["Admin:PasswordHash"] = API.Auth.AdminAuthenticator.HashPassword(AdminPassword)
     };
 
     /// <summary>
