@@ -9,6 +9,7 @@ import { renderApp } from '../test/renderApp.tsx'
 const LIST = '/employees'
 const CREATE = '/employees/new'
 const EDIT = '/employees/0190-1/edit'
+const INVALID_EMAIL = 'Enter a valid email address, such as name@example.com.'
 
 /** Answers the form's request for the departments, and leaves only the other requests to the returned mock. */
 function fakeFetch(...responses: Response[]) {
@@ -106,10 +107,26 @@ describe('create', () => {
     expect(field('Full name')).toBeValid()
     expect(field('Email')).toHaveFocus()
     expect(field('Email')).toBeInvalid()
-    expect(field('Email')).toHaveAccessibleDescription('Enter the email.')
+    expect(field('Email')).toHaveAccessibleDescription(INVALID_EMAIL)
     expect(field('Base monthly salary')).toHaveAccessibleDescription(/^The salary must have at most two decimal places\./)
     expect(field('Base monthly salary')).toHaveValue('1000.555')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('the salary field takes only a number, which is what is sent', async () => {
+    const fetchMock = fakeFetch(jsonResponse(mona, 201), pageOf([mona]))
+    renderApp(CREATE)
+    await fillForm()
+    const salary = field('Base monthly salary')
+
+    await userEvent.clear(salary)
+    await userEvent.type(salary, '-15e0a00.50')
+    await userEvent.paste('abc')
+    expect(salary).toHaveValue('15000.50')
+    await userEvent.click(button('Add employee'))
+
+    expect(await screen.findByText('Mona Hassan was added.')).toBeInTheDocument()
+    expect(fetchMock.mock.calls[0][1]?.body).toContain('"baseMonthlySalary":15000.5}')
   })
 
   test('changing a field removes its error only', async () => {
@@ -133,6 +150,99 @@ describe('create', () => {
 
     expect(address()).toBe(LIST)
     expect(fetchMock.mock.calls.map(([, init]) => init?.method)).toEqual(['GET'])
+  })
+})
+
+describe('leaving the email', () => {
+  test('shows no error until the user leaves the field', async () => {
+    fakeFetch()
+    renderApp(CREATE)
+    expect(field('Email')).toBeValid()
+
+    await userEvent.type(field('Email'), 'mona')
+
+    expect(field('Email')).toBeValid()
+  })
+
+  test.each(['', '   ', 'mona', 'mona@example'])('explains "%s", also when leaving with the keyboard', async (email) => {
+    fakeFetch()
+    renderApp(CREATE)
+    await userEvent.click(field('Email'))
+    if (email) await userEvent.keyboard(email)
+
+    await userEvent.tab()
+
+    expect(field('Email')).toBeInvalid()
+    expect(field('Email')).toHaveAccessibleDescription(INVALID_EMAIL)
+    // The focus moves on, and the other fields are not checked yet.
+    expect(field('Job title')).toHaveFocus()
+    expect(screen.getAllByText(/^Enter /)).toHaveLength(1)
+  })
+
+  test('explains an invalid email after a click elsewhere', async () => {
+    fakeFetch()
+    renderApp(CREATE)
+    await userEvent.type(field('Email'), 'mona')
+
+    await userEvent.click(field('Job title'))
+
+    await waitFor(() => expect(field('Email')).toHaveAccessibleDescription(INVALID_EMAIL))
+    expect(field('Job title')).toHaveFocus()
+  })
+
+  test('waits for the end of a click, so that the error cannot move the clicked button', async () => {
+    fakeFetch()
+    renderApp(CREATE)
+    const user = userEvent.setup()
+    await user.type(field('Email'), 'mona')
+
+    await user.pointer({ target: field('Job title'), keys: '[MouseLeft>]' })
+    expect(field('Email')).not.toHaveFocus()
+    expect(field('Email')).toBeValid()
+    await user.pointer('[/MouseLeft]')
+
+    await waitFor(() => expect(field('Email')).toBeInvalid())
+  })
+
+  test('a corrected email loses the error, and a new mistake is explained again', async () => {
+    fakeFetch()
+    renderApp(CREATE)
+    await userEvent.type(field('Email'), 'mona')
+    await userEvent.tab()
+    expect(field('Email')).toBeInvalid()
+
+    await userEvent.type(field('Email'), '@example.com')
+    expect(field('Email')).toBeValid()
+    await userEvent.tab()
+    expect(field('Email')).toBeValid()
+
+    await userEvent.clear(field('Email'))
+    await userEvent.tab()
+    expect(field('Email')).toHaveAccessibleDescription(INVALID_EMAIL)
+  })
+
+  test('submitting with Enter still checks the email', async () => {
+    const fetchMock = fakeFetch()
+    renderApp(CREATE)
+    await fillForm()
+    await userEvent.clear(field('Email'))
+
+    await userEvent.type(field('Email'), 'mona{Enter}')
+
+    expect(field('Email')).toHaveAccessibleDescription(INVALID_EMAIL)
+    expect(field('Email')).toHaveFocus()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('works in the edit form', async () => {
+    fakeFetch(jsonResponse(mona))
+    renderApp(EDIT)
+    await screen.findByRole('button', { name: 'Save changes' })
+
+    await userEvent.clear(field('Email'))
+    await userEvent.tab()
+
+    expect(field('Email')).toHaveAccessibleDescription(INVALID_EMAIL)
   })
 })
 
@@ -203,6 +313,10 @@ describe('failed saves keep the input', () => {
     expect(field('Email')).toHaveFocus()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(inputs()).toEqual(filled)
+
+    // The format is valid, but the problem remains.
+    await userEvent.tab()
+    expect(field('Email')).toHaveAccessibleDescription(detail)
   })
 
   test('500 shows a reference but no technical text', async () => {
@@ -246,6 +360,17 @@ describe('edit', () => {
 
     expect(inputs()).toEqual({ ...filled, baseMonthlySalary: '12500.5', status: 'Inactive' })
     expect(fetchMock.mock.calls[0][0]).toBe('http://api.test/api/employees/0190-1')
+  })
+
+  test('the salary field takes only a number', async () => {
+    fakeFetch(jsonResponse(mona))
+    renderApp(EDIT)
+    await screen.findByRole('button', { name: 'Save changes' })
+
+    await userEvent.type(field('Base monthly salary'), 'e+-x5')
+    await userEvent.paste('1,000')
+
+    expect(field('Base monthly salary')).toHaveValue('12500.55')
   })
 
   test('sends every field, changed or not, and shows a message in the list', async () => {

@@ -25,7 +25,7 @@ test('a new form reports every missing field at once', () => {
     isValid: false,
     errors: {
       fullName: 'Enter the full name.',
-      email: 'Enter the email.',
+      email: 'Enter a valid email address, such as name@example.com.',
       jobTitle: 'Enter the job title.',
       department: 'Enter the department.',
       hireDate: 'Enter the hire date.',

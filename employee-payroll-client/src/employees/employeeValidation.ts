@@ -53,7 +53,7 @@ export function validateEmployee(values: EmployeeFormValues, today: string): Val
   }
 
   addError('fullName', checkText(fullName, 'full name', 100))
-  addError('email', checkText(email, 'email', 254) ?? checkEmail(email))
+  addError('email', checkEmail(email))
   addError('jobTitle', checkText(jobTitle, 'job title', 100))
   addError('department', checkText(department, 'department', 100))
   addError('hireDate', checkHireDate(values.hireDate, today))
@@ -74,10 +74,20 @@ function checkText(text: string, name: string, maxLength: number): string | unde
   if (text === '') {
     return `Enter the ${name}.`
   }
+  return checkLength(text, name, maxLength)
+}
+
+function checkLength(text: string, name: string, maxLength: number): string | undefined {
   return text.length > maxLength ? `The ${name} must be ${maxLength} characters or fewer.` : undefined
 }
 
-function checkEmail(email: string): string | undefined {
+/** An empty email gets the same message as an invalid one. */
+export function checkEmail(text: string): string | undefined {
+  const email = text.trim()
+  const tooLong = checkLength(email, 'email', 254)
+  if (tooLong) {
+    return tooLong
+  }
   return EMAIL_PATTERN.test(email) ? undefined : 'Enter a valid email address, such as name@example.com.'
 }
 

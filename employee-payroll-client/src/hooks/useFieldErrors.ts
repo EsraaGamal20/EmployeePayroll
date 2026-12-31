@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** The error messages at a form's fields. Showing errors moves the focus to the first invalid field in `formRef`. */
+/** The error messages at a form's fields. `showFieldErrors` moves the focus to the first invalid field in `formRef`. */
 export function useFieldErrors<Field extends string>() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<Field, string>>>({})
   const [invalidSubmitCount, setInvalidSubmitCount] = useState(0)
@@ -21,9 +21,14 @@ export function useFieldErrors<Field extends string>() {
     }
   }
 
+  /** Shows one message and keeps the others. The focus stays where it is. */
+  function showFieldError(field: Field, message: string) {
+    setFieldErrors((errors) => ({ ...errors, [field]: message }))
+  }
+
   function clearFieldError(field: Field) {
     setFieldErrors({ ...fieldErrors, [field]: undefined })
   }
 
-  return { formRef, fieldErrors, showFieldErrors, clearFieldError }
+  return { formRef, fieldErrors, showFieldErrors, showFieldError, clearFieldError }
 }

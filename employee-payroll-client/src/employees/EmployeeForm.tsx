@@ -5,16 +5,19 @@ import { ApiError } from '../api/errors.ts'
 import type { Employee, EmployeeRequest } from '../api/types.ts'
 import { Alert } from '../components/Alert.tsx'
 import { Combobox } from '../components/Combobox.tsx'
+import { DecimalInput } from '../components/DecimalInput.tsx'
 import { FormField } from '../components/FormField.tsx'
 import { RequestError } from '../components/RequestError.tsx'
 import { useApiQuery } from '../hooks/useApiQuery.ts'
 import { useFieldErrors } from '../hooks/useFieldErrors.ts'
+import { useLeaveField } from '../hooks/useLeaveField.ts'
 import { useNotification } from '../hooks/useNotification.ts'
 import { getToday } from '../utils/dates.ts'
 import { toDepartmentOptions } from './departments.ts'
 import { EmployeeNotFound } from './EmployeeNotFound.tsx'
 import { readSaveErrors } from './employeeSaveErrors.ts'
 import {
+  checkEmail,
   validateEmployee,
   type EmployeeField,
   type EmployeeFormValues,
@@ -30,7 +33,7 @@ interface EmployeeFormProps {
 
 export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: EmployeeFormProps) {
   const [values, setValues] = useState(initialValues)
-  const { formRef, fieldErrors, showFieldErrors, clearFieldError } = useFieldErrors<EmployeeField>()
+  const { formRef, fieldErrors, showFieldErrors, showFieldError, clearFieldError } = useFieldErrors<EmployeeField>()
   const [saveError, setSaveError] = useNotification<unknown>()
   const [isSaving, setIsSaving] = useState(false)
   const isMounted = useRef(false)
@@ -40,6 +43,14 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
     () => toDepartmentOptions(initialValues.department, departmentQuery.data ?? []),
     [initialValues.department, departmentQuery.data],
   )
+
+  const handleEmailBlur = useLeaveField((email) => {
+    const message = checkEmail(email)
+    // A valid email keeps its message, because that can be from the API, such as for an email already in use.
+    if (message) {
+      showFieldError('email', message)
+    }
+  })
 
   useEffect(() => {
     isMounted.current = true
@@ -111,7 +122,7 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
         {(props) => <input {...props} {...control('fullName')} />}
       </FormField>
       <FormField label="Email" required error={fieldErrors.email}>
-        {(props) => <input {...props} {...control('email')} type="text" inputMode="email" />}
+        {(props) => <input {...props} {...control('email')} type="text" inputMode="email" onBlur={handleEmailBlur} />}
       </FormField>
       <FormField label="Job title" required error={fieldErrors.jobTitle}>
         {(props) => <input {...props} {...control('jobTitle')} />}
@@ -149,8 +160,14 @@ export function EmployeeForm({ initialValues, submitLabel, save, onSaved }: Empl
         hint="Digits and a decimal point only, such as 12500.50."
         error={fieldErrors.baseMonthlySalary}
       >
-        {/* Not type="number", which hides invalid text from the form and changes the amount on scroll. */}
-        {(props) => <input {...props} {...control('baseMonthlySalary')} type="text" inputMode="decimal" />}
+        {(props) => (
+          <DecimalInput
+            {...props}
+            name="baseMonthlySalary"
+            value={values.baseMonthlySalary}
+            onChange={(salary) => changeField('baseMonthlySalary', salary)}
+          />
+        )}
       </FormField>
       <FormField label="Status" required error={fieldErrors.status}>
         {(props) => (
