@@ -4,6 +4,51 @@ Employee management and payroll calculation application, built as a technical as
 
 > **Status:** Employee management and payslips are available through the REST API and the React frontend, for one admin who logs in.
 
+## Quick start
+
+For Windows, in PowerShell. [Getting started](#getting-started) has the details.
+
+1. Install Git, the .NET SDK 10.0.100 or a later 10.0 SDK, Node.js 24, and SQL Server with an instance named `SQLEXPRESS`.
+
+2. Clone the repository, and stay in its folder for the next steps:
+
+   ```powershell
+   git clone <repository URL> EmployeePayroll
+   cd EmployeePayroll
+   ```
+
+3. Create and trust the [development certificate](#development-certificate), and confirm the Windows prompt:
+
+   ```powershell
+   dotnet dev-certs https --trust
+   ```
+
+4. Create the admin account: copy the script from [Authentication configuration](#authentication-configuration), change the email in its second line, and run it. It asks for a new password, which is visible while you type it.
+
+5. Start the API. The first start creates the [database](#database) with six sample employees:
+
+   ```powershell
+   dotnet run --project src/EmployeePayroll.API --launch-profile https
+   ```
+
+   If your SQL Server instance is not `SQLEXPRESS`, run this first in the same terminal. Use `localhost` for a default instance, or `.\<name>` for a named one:
+
+   ```powershell
+   $env:ConnectionStrings__EmployeePayroll = "Server=localhost;Database=EmployeePayrollDb;Trusted_Connection=True;TrustServerCertificate=True;"
+   ```
+
+6. Leave the API running. Open a second terminal in the repository's folder and start the [frontend](#frontend):
+
+   ```powershell
+   cd employee-payroll-client
+   npm install
+   npm run dev
+   ```
+
+   If PowerShell says that running scripts is disabled, type `npm.cmd` instead of `npm`.
+
+7. Open <https://localhost:5173> and log in with the email and password from step 4.
+
 ## Technology
 
 - **Backend:** ASP.NET Core Web API (.NET 10), C#, Entity Framework Core, FluentValidation
@@ -67,7 +112,7 @@ Use cases are plain service methods. MediatR or CQRS would add indirection witho
 - `PasswordHasher` from ASP.NET Core hashes the password (PBKDF2, HMAC-SHA512, 210,000 iterations, random salt). The rest of ASP.NET Core Identity is not used, because one account needs no user store or roles.
 - A token's signature, algorithm (HS256 only), issuer, audience and expiration are checked, with 30 seconds of tolerance for clock differences.
 - A wrong email and a wrong password get the same 401 and take the same time. The reason a token was rejected is only logged on the server.
-- Login accepts five requests per minute from one IPv4 address or IPv6 /64 network, successful or not, then returns 429 with a `Retry-After` header. IPv6 is counted by network because one customer usually controls a whole /64.
+- Login accepts five requests per minute from one IP address, successful or not, then returns 429 with a `Retry-After` header.
 - Outside Development, only HTTPS requests are processed. See [HTTPS in production](#https-in-production).
 
 In the frontend:
@@ -222,7 +267,7 @@ dotnet ef migrations script --idempotent --output migrate.sql --project src/Empl
 | `Jwt:Issuer`, `Jwt:Audience` | Names written into each token and checked on every request. | `appsettings.json` |
 | `Jwt:ExpirationMinutes` | Token lifetime, from 1 to 60. | `appsettings.json` |
 
-The API does not start if a setting is missing or invalid. The error lists every problem without showing the values. There is no default account or key. **Never commit the three secrets.**
+The API does not start if a setting is missing or invalid. The error says what is wrong without showing a secret. There is no default account or key. **Never commit the three secrets.**
 
 **Development** uses .NET User Secrets, which are stored in your Windows user profile, outside the repository. Stop the API if it is running, because a running API locks the build. Then change the email in this script and run the whole script in PowerShell from the repository root:
 
@@ -234,7 +279,7 @@ The API does not start if a setting is missing or invalid. The error lists every
     dotnet build $project --nologo --verbosity quiet
     if ($LASTEXITCODE -ne 0) { Write-Warning 'The build failed. Nothing was saved.'; return }
 
-    # Type the password twice at the hidden prompt (12 to 128 characters).
+    # Type the password at the prompt (up to 128 characters). It is visible while you type it.
     $hash = dotnet run --project $project --no-build --no-launch-profile -- hash-password
     if ($LASTEXITCODE -ne 0 -or $hash -isnot [string] -or $hash -notmatch '^[A-Za-z0-9+/]{82}==$') {
         Write-Warning 'No password hash was created. Nothing was saved.'; return
@@ -259,7 +304,7 @@ The API does not start if a setting is missing or invalid. The error lists every
 }
 ```
 
-The script never shows the password, hash or key. All three settings are saved together, or none if an earlier step fails. User Secrets are not encrypted: they keep secrets out of Git, not from someone using your Windows account.
+The password is visible while you type it, but the script never shows the hash or key. The password is not checked, so choose a long one and type it carefully. All three settings are saved together, or none if an earlier step fails. User Secrets are not encrypted: they keep secrets out of Git, not from someone using your Windows account.
 
 **Changing the credentials.** The API reads these settings only when it starts, so restart it after any change.
 
@@ -279,7 +324,7 @@ Admin__PasswordHash
 Jwt__SigningKey
 ```
 
-Use a different password and key than in development. On a trusted computer, `dotnet run --project src/EmployeePayroll.API --no-launch-profile -- hash-password` shows a new hash to copy into the secret store. Generate the key there too, or with any cryptographically secure generator. The API rejects keys that repeat the same few bytes, such as all zeros, but it cannot tell whether a key is really random.
+Use a different password and key than in development. On a trusted computer, `dotnet run --project src/EmployeePayroll.API --no-launch-profile -- hash-password` shows a new hash to copy into the secret store. Generate the key there too, or with any cryptographically secure generator. The API only checks that a key has at least 32 bytes, not whether it is random. A hash is only checked for valid Base64, so a damaged one is first noticed when the login fails.
 
 ### HTTPS in production
 
@@ -411,12 +456,12 @@ The assessment does not specify these points:
 - If the session ends while a form is open, the text typed into it is lost.
 - The frontend compares the expiration time with the computer's clock. If that clock is wrong, a session can end too early, or only when the API refuses the token.
 - After too many login attempts, the frontend says to wait a minute instead of the exact time, because browsers hide the `Retry-After` header from another origin and the API's CORS settings do not expose it.
-- Login attempts are counted in memory by each running copy of the API, and a restart clears them. An attacker with many IPv4 addresses or IPv6 networks gets five attempts per minute from each, and people behind one shared address share its limit.
+- Login attempts are counted in memory by each running copy of the API, and a restart clears them. An attacker with many addresses gets five attempts per minute from each, and people behind one shared address share its limit. This matters most with IPv6, where one customer usually controls a whole /64 network and can keep changing the address, so the limit hardly slows such an attacker down.
 - Behind several proxies in a row, only the last one is taken into account, so all clients can appear to have the address of the proxy before it.
 - Hosting in IIS has not been tested. The HTTPS startup check only recognizes Kestrel addresses and trusted proxies.
 - Swagger shows required request fields as nullable, because the API accepts a missing value in order to report it clearly. The field descriptions state the rules.
 - If two people edit the same employee at once, neither is warned. The last save wins for each field it changed, so the result can combine both edits.
-- Payslips are not stored, and salaries, statuses and rates have no history. A payslip for a past month uses today's values, so it can change.
+- Payslips are calculated on request and not stored. They use the employee's current salary and the current allowance, deduction, tax and insurance settings, so changing any of these also changes the payslips of past months.
 - Case-insensitive search relies on the database's default collation being case-insensitive.
 - The frontend accepts salaries up to 9,999,999,999,999.99. JavaScript numbers cannot hold larger amounts exactly to the cent. The API and database accept up to 9,999,999,999,999,999.99.
 
@@ -424,10 +469,10 @@ The assessment does not specify these points:
 
 What I would improve with more time, most useful first:
 
-1. **Docker Compose** for the database, API and frontend, so that one command starts everything. There is none yet.
-2. **A CI pipeline** that builds, lints and runs all tests on every push. There is none yet.
-3. **Two roles:** HR manages everything, and employees see only their own payslip. This needs user accounts linked to employees. SSO through OpenID Connect would be the alternative.
-4. **A version number on each employee**, so that a second editor is warned instead of silently overwriting the first. This needs a database migration.
-5. **Stored payslips**, with the salary and rates that applied in that month, so that past payslips never change.
-6. **Separate calculation rules for each deduction type** once there are several, so that a new one does not touch the existing calculation.
-7. **Smaller items:** structured JSON logs, a managed list of departments, and a Content Security Policy where the frontend is hosted.
+1. **A CI pipeline** that builds, lints and runs all tests on every push. There is none yet.
+2. **Two roles:** HR manages everything, and employees see only their own payslip. This needs user accounts linked to employees. SSO through OpenID Connect would be the alternative.
+3. **A version number on each employee**, so that a second editor is warned instead of silently overwriting the first. This needs a database migration.
+4. **A monthly payroll run** that saves each payslip as issued, so later changes do not affect it.
+5. **Separate calculation rules for each deduction type** once there are several, so that a new one does not touch the existing calculation.
+6. **Smaller items:** structured JSON logs, a managed list of departments, and a Content Security Policy where the frontend is hosted.
+7. **Docker Compose**, so that one command starts the database, API and frontend.

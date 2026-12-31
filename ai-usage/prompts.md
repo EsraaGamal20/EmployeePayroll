@@ -2661,3 +2661,23 @@ Approved, with these changes. Do not push.
 
 Then stop. Do not delete the backup branch.
 ````
+
+## 51. Quick start in the README
+
+````text
+I decided not to add Docker. Documentation only, no code changes.
+
+1. README "Next steps": move Docker Compose to the end and keep it to one line.
+   Renumber the list.
+2. README: add a short "Quick start" near the top, with the exact commands in
+   order for a fresh clone on Windows: prerequisites, development certificate,
+   admin account script, start the API, start the frontend, log in.
+   Link to the existing sections for details instead of repeating them. Say how
+   to use a SQL Server instance other than SQLEXPRESS.
+3. Follow the Quick start from a fresh clone in a temporary folder. Use a
+   separate temporary database, and do not change my existing User Secrets,
+   certificate or database. Tell me which steps you could not test.
+4. Record this prompt in ai-usage.
+
+Do not commit until I approve.
+````
