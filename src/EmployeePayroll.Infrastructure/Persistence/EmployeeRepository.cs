@@ -73,9 +73,9 @@ public class EmployeeRepository(EmployeePayrollDbContext dbContext) : IEmployeeR
             employees = employees.Where(e => e.Department == department);
         }
 
-        if (query.Status is { } status)
+        if (query.Status != null)
         {
-            employees = employees.Where(e => e.Status == status);
+            employees = employees.Where(e => e.Status == query.Status);
         }
 
         return employees;
